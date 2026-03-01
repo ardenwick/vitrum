@@ -1,0 +1,10 @@
+archive.apache.org
+fossies.org
+curl.se
+archives.boost.io
+kerberos.org
+www.colm.net
+cdn-thirdparty.starrocks.com
+www.oberhumer.com
+blitiri.com.ar
+starrocks-thirdparty.oss-cn-zhangjiakou.aliyuncs.com

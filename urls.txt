@@ -1,0 +1,10 @@
+http://archive.apache.org/dist/thrift/0.20.0/thrift-0.20.0.tar.gz
+https://fossies.org/linux/misc/bzip2-1.0.8.tar.gz
+https://curl.se/download/curl-8.4.0.tar.gz
+https://archives.boost.io/release/1.80.0/source/boost_1_80_0.tar.gz
+https://kerberos.org/dist/krb5/1.19/krb5-1.19.4.tar.gz
+https://www.colm.net/files/ragel/ragel-6.10.tar.gz
+https://cdn-thirdparty.starrocks.com/gcs-connector-hadoop3-2.2.11-shaded.zip
+http://www.oberhumer.com/opensource/lzo/download/lzo-2.10.tar.gz
+https://blitiri.com.ar/p/libfiu/files/1.1/libfiu-1.1.tar.gz
+http://starrocks-thirdparty.oss-cn-zhangjiakou.aliyuncs.com//starrocks-jdbc%2FEchotinyint.jar
