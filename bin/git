@@ -1,0 +1,5 @@
+#!/bin/bash
+mydir="$(dirname $BASH_SOURCE)"
+export PATH=$(echo "$PATH" | tr : '\n' | uniq | grep -v ^$mydir | tr '\n' : | sed 's/:*$//') # Don't do 'sort' because the order matters.
+
+command git -c url."http://mirrors.sangfor.org/github/".insteadOf="https://github.com/" "$@"
