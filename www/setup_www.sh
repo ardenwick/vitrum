@@ -118,7 +118,7 @@ server {
     root ${BASE}/www;
 
     location / {
-        try_files /$host$uri =404;
+        try_files /$host$request_uri =404;
         # 优化设置
         autoindex on;               # 如果你想在浏览器里直接看目录结构
         tcp_nopush on;
@@ -128,7 +128,7 @@ server {
     # 专门处理 404，方便排查
     error_page 404 /404.html;
     location = /404.html {
-        return 404 "File Not Found in Local Repo: $host$uri\n";
+        return 404 "File Not Found in Local Repo: $host$request_uri\n";
     }
 
     error_log  /var/log/nginx/repo_error.log notice;
