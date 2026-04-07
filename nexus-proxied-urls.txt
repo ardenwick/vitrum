@@ -1,4 +1,4 @@
-http:/mirrors.sangfor.org/nexus/repository/docker-cn-hangzhou/	https://spg-registry.cn-hangzhou.cr.aliyuncs.com
+http://mirrors.sangfor.org/nexus/repository/docker-cn-hangzhou/	https://spg-registry.cn-hangzhou.cr.aliyuncs.com
 http://mirrors.sangfor.org/nexus/repository/docker-mcr/	https://mcr.microsoft.com
 http://mirrors.sangfor.org/nexus/repository/milvus-helm/	https://zilliztech.github.io/milvus-helm/
 http://mirrors.sangfor.org/nexus/repository/oracle-linuxL7/	https://yum.oracle.com/repo/OracleLinux/OL7/latest/x86_64/
@@ -114,7 +114,7 @@ http://mirrors.sangfor.com/nexus/repository/bigmodel/	https://open.bigmodel.cn/
 http://mirrors.sangfor.org/nexus/repository/ubuntu-old-releases/	https://old-releases.ubuntu.com/ubuntu/
 http://mirrors.sangfor.com/nexus/repository/nvidia/	https://nvidia.github.io/libnvidia-container/
 http://mirrors.sangfor.org/nexus/repository/nvidia-device-plugin/	https://nvidia.github.io/k8s-device-plugin
-ttp://mirrors.sangfor.org/nexus/repository/nvidia-dcgm-helm/	https://nvidia.github.io/dcgm-exporter/helm-charts
+http://mirrors.sangfor.org/nexus/repository/nvidia-dcgm-helm/	https://nvidia.github.io/dcgm-exporter/helm-charts
 http://mirrors.sangfor.org/nexus/repository/nvidia-githubio/	https://nvidia.github.io/
 http://mirrors.sangfor.com/nexus/repository/docker-nvcr/	https://nvcr.io/
 http://mirrors.sangfor.com/nexus/repository/notdocker/	https://notdocker.xp.cn
@@ -395,3 +395,13 @@ http://mirrors.sangfor.com/nexus/repository/archive-ubuntu/	http://archive.ubunt
 http://mirrors.sangfor.com/nexus/repository/kylin/	http://archive.kylinos.cn/kylin/KYLIN-ALL/
 http://mirrors.sangfor.com/nexus/repository/chinaredflag/	http://apt.chinaredflag.cn/
 http://mirrors.sangfor.com/nexus/repository/npm-taobao-alinode/	http://alinode.aliyun.com/dist/new-alinode/
+http://mirrors.sangfor.org/nexus/repository/boost-archives/	https://archives.boost.io/
+http://mirrors.sangfor.org/nexus/repository/kerberos-dist/	https://kerberos.org/dist/
+http://mirrors.sangfor.org/nexus/repository/apache-downloads/	https://downloads.apache.org/
+http://mirrors.sangfor.org/nexus/repository/codeload-github/	https://codeload.github.com/
+http://mirrors.sangfor.org/nexus/repository/clawhub_ai/	https://clawhub.ai/
+http://mirrors.sangfor.org/nexus/repository/ygqygq2-charts/	https://ygqygq2.github.io/charts/
+http://mirrors.sangfor.org/nexus/repository/pytorch-pypi-cpu/	https://sonatype-nexus-community.github.io/pytorch-pypi/whl/cpu/
+http://mirrors.sangfor.org/nexus/repository/archives-openeuler/	https://archives.openeuler.openatom.cn/
+http://mirrors.sangfor.org/nexus/repository/solaris-release/	http://pkg.oracle.com/solaris/release/
+http://mirrors.sangfor.org/nexus/repository/githubusercontent-raw/	https://raw.githubusercontent.com/
