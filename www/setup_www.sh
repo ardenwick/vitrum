@@ -288,6 +288,11 @@ generate_nginx_config
 
 
 log_info "Deploying Nginx Docker container"
+(
+    set -x;
+    docker stop internal-nginx-www 2>/dev/null || true
+)
+
 # Build port mapping arguments, skipping ports already in use
 port_args="-p 80:80 -p 443:443"
 for port in $(echo "$nexus_proxied_url_pairs" | awk '{print $2}' \
@@ -301,7 +306,7 @@ for port in $(echo "$nexus_proxied_url_pairs" | awk '{print $2}' \
 done
 
 (
-    set +x;
+    set -x;
     docker rm --force internal-nginx-www 2>/dev/null || true
     docker run -d --name internal-nginx-www --restart always \
     $port_args \
