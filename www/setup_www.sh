@@ -46,9 +46,17 @@ function get_dns_alt_names()
     done | sort -u
 }
 
+function generate_ip_host_pairs()
+{
+    local domain_list=$1
+    for domain in $domain_list; do
+        [[ -z "$domain" || "$domain" =~ ^# ]] && continue
+        echo "$MY_IP ${domain%%:*}"
+    done
+}
+
 # Update /etc/hosts with DNS entries for ALL proxied domains
 function update_etc_hosts() {
-    log_info "Updating /etc/hosts"
     TMP_FILE="/tmp/hosts"
     START_MARKER="### SELF_MIRRORED_DOMAINS BEGIN"
     END_MARKER="### SELF_MIRRORED_DOMAINS END"
@@ -58,14 +66,7 @@ function update_etc_hosts() {
     sed -i "/$START_MARKER/,/$END_MARKER/d" "$TMP_FILE"
 
     echo "$START_MARKER" >> "$TMP_FILE"
-
-    for domain in $domains; do
-        [[ -z "$domain" || "$domain" =~ ^# ]] && continue
-        # Strip port number for /etc/hosts (it only maps hostnames)
-        local host_only="${domain%%:*}"
-        echo "$MY_IP $host_only" >> "$TMP_FILE"
-    done
-
+    generate_ip_host_pairs "$domains" >> "$TMP_FILE"
     echo "$END_MARKER" >> "$TMP_FILE"
 
     command mv "$TMP_FILE" /etc/hosts
@@ -75,7 +76,7 @@ update_etc_hosts
 
 
 log_info "Generating SSL certificates"
-mkdir -p $BASE/certs && cd $BASE/certs
+rm -rf $BASE/certs && mkdir -p $BASE/certs && cd $BASE/certs
 
 if [ ! -f VitrumCA.key ]; then
     log_info "CA certificate not found, generating a new one..."
@@ -97,7 +98,7 @@ prompt = no
 CN = vitrum-proxy
 
 [v3_req]
-keyUsage = keyEncipherment, dataEncipherment
+keyUsage = digitalSignature, keyEncipherment, dataEncipherment
 extendedKeyUsage = serverAuth
 subjectAltName = @alt_names
 
@@ -255,6 +256,12 @@ ${extra_listen}
     proxy_send_timeout 300s;
     proxy_buffering off;
 
+    # Client bootstrap endpoint
+    location = /setup {
+        alias ${BASE}/client/setup-client.sh;
+        default_type text/plain;
+    }
+
     location / {
         # If a Nexus backend mapping exists, proxy the request
         if (\$nexus_backend != "") {
@@ -287,6 +294,124 @@ NGINX_EOF
 generate_nginx_config
 
 
+# Generate a self-contained client bootstrap script
+# Bakes in: server IP, CA cert, domain list, git wrapper
+function generate_client_script()
+{
+    log_info "Generating client setup script"
+    mkdir -p "$BASE/client"
+
+    local script_file="$BASE/client/setup-client.sh"
+
+    # Prepare variables for envsubst
+    local VITRUM_SERVER="$MY_IP"
+    local VITRUM_CA_CERT="$(cat "$BASE/certs/VitrumCA.pem")"
+    local VITRUM_HOSTS_ENTRIES="$(generate_ip_host_pairs "$domains")"
+    local VITRUM_GIT_WRAPPER="$(cat "$mydir/../bin/git")"
+
+    # declare -p produces properly quoted shell declarations, safe for embedding
+    declare -x repr_VITRUM_SERVER="$(declare -p VITRUM_SERVER)"
+    declare -x repr_VITRUM_CA_CERT="$(declare -p VITRUM_CA_CERT)"
+    declare -x repr_VITRUM_HOSTS_ENTRIES="$(declare -p VITRUM_HOSTS_ENTRIES)"
+    declare -x repr_VITRUM_GIT_WRAPPER="$(declare -p VITRUM_GIT_WRAPPER)"
+
+    # Single heredoc template — envsubst expands only repr_* placeholders into
+    # full declare statements; all other $ references pass through to the client
+    envsubst '${repr_VITRUM_SERVER} ${repr_VITRUM_CA_CERT} ${repr_VITRUM_HOSTS_ENTRIES} ${repr_VITRUM_GIT_WRAPPER}' > "$script_file" <<'CLIENT_EOF'
+#!/bin/bash
+set -eE
+
+${repr_VITRUM_SERVER}
+${repr_VITRUM_CA_CERT}
+${repr_VITRUM_HOSTS_ENTRIES}
+${repr_VITRUM_GIT_WRAPPER}
+
+# ==============================
+# Client setup logic
+# ==============================
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "ERROR: Must run as root" >&2
+    exit 1
+fi
+
+echo "==> Configuring this machine to use Vitrum server at $VITRUM_SERVER"
+
+install_ca() {
+    if [ -d /usr/local/share/ca-certificates ]; then
+        # Debian / Ubuntu
+        echo "$VITRUM_CA_CERT" > /usr/local/share/ca-certificates/VitrumCA.crt
+        update-ca-certificates
+    elif [ -d /etc/pki/ca-trust/source/anchors ]; then
+        # RHEL / CentOS / Fedora
+        echo "$VITRUM_CA_CERT" > /etc/pki/ca-trust/source/anchors/VitrumCA.pem
+        update-ca-trust
+    elif [ -d /etc/pki/trust/anchors ]; then
+        # SUSE
+        echo "$VITRUM_CA_CERT" > /etc/pki/trust/anchors/VitrumCA.pem
+        update-ca-certificates
+    else
+        echo "WARNING: Unknown OS — manually install the CA certificate" >&2
+        echo "$VITRUM_CA_CERT"
+        return 1
+    fi
+}
+
+echo "==> Installing VitrumCA into system trust store"
+install_ca
+
+echo "==> Updating /etc/hosts"
+START_MARKER="### SELF_MIRRORED_DOMAINS BEGIN"
+END_MARKER="### SELF_MIRRORED_DOMAINS END"
+
+TMP_HOSTS="/tmp/vitrum_hosts.$$"
+cp /etc/hosts "$TMP_HOSTS"
+sed -i "/$START_MARKER/,/$END_MARKER/d" "$TMP_HOSTS"
+
+{
+    echo "$START_MARKER"
+    echo "$VITRUM_HOSTS_ENTRIES"
+    echo "$END_MARKER"
+} >> "$TMP_HOSTS"
+
+mv "$TMP_HOSTS" /etc/hosts
+
+echo "==> Installing git wrapper"
+install_git_wrapper() {
+    local bin_dir="$1" wrapper_content="$2"
+    mkdir -p "$bin_dir"
+    echo "$wrapper_content" > "$bin_dir/git"
+    chmod +x "$bin_dir/git"
+
+    local profile_line="export PATH=\"${bin_dir}:\$PATH\""
+
+    mkdir -p /etc/profile.d/
+    if ! grep -qsF "$bin_dir" /etc/profile.d/vitrum-git.sh; then
+        echo "$profile_line" > /etc/profile.d/vitrum-git.sh
+    fi
+
+    local bashrc="/etc/bash.bashrc"
+    [ -f "$bashrc" ] || bashrc="/etc/bashrc"
+    if [ -f "$bashrc" ] && ! grep -qF "$bin_dir" "$bashrc"; then
+        echo "$profile_line" >> "$bashrc"
+    fi
+}
+install_git_wrapper "/usr/local/share/vitrum/bin" "$VITRUM_GIT_WRAPPER"
+
+echo "==> Vitrum client setup complete"
+echo "    Server: $VITRUM_SERVER"
+echo "    NOTE: Start a new shell for the git wrapper to take effect"
+CLIENT_EOF
+
+    chmod +x "$script_file"
+
+    log_info "Generated client setup script at ${script_file}"
+    log_info "Clients can bootstrap with: curl -fsSLk https://${MY_IP}/setup | bash"
+}
+
+generate_client_script
+
+
 log_info "Deploying Nginx Docker container"
 (
     set -x;
@@ -311,6 +436,7 @@ done
     docker run -d --name internal-nginx-www --restart always \
     $port_args \
     -v $BASE/www:$BASE/www:ro \
+    -v $BASE/client:$BASE/client:ro \
     -v $BASE/nginx_conf/default.conf:/etc/nginx/conf.d/default.conf:ro \
     -v $BASE/certs:/etc/nginx/certs:ro \
     nginx:latest
