@@ -2,7 +2,7 @@
 set -eE
 
 BASE="${BASE:-/data/www}"
-CA_CERT="${BASE}/certs/VitrumCA.pem"
+CA_CERT="${BASE}/ca/VitrumCA.pem"
 
 mydir="$(cd "$(dirname "$BASH_SOURCE")" && pwd)"
 cd "$mydir"
