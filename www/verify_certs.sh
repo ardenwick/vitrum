@@ -27,55 +27,58 @@ fi
 
 nexus_proxied_url_pairs=$(cat ../nexus-proxied-urls.txt)
 
+# Build combined unique domain list (same logic as setup_www.sh)
+DOMAINS_FILE="domains.txt"
+domains=$({ cat $DOMAINS_FILE; echo "$nexus_proxied_url_pairs" | awk '{print $2}' | sed -re 's|https?://([^/]+).*$|\1|g'; } | sort | uniq)
+
 declare -A seen
 pass=0
 fail=0
 skip=0
 
-while IFS= read -r line || [[ -n "$line" ]]; do
-    [[ -z "$line" || "$line" =~ ^[[:space:]]*$ || "$line" =~ ^# ]] && continue
+for domain in $domains; do
+    clean_domain="${domain%%:*}"
 
-    original_url=$(echo "$line" | awk '{print $2}')
-    [[ -z "$original_url" ]] && continue
+    # Dedup
+    if [[ -n "${seen[$clean_domain]+x}" ]]; then continue; fi
+    seen[$clean_domain]=1
 
-    # Extract host and port from the original URL
-    host=$(echo "$original_url" | sed -re 's|https?://([^/:]+).*|\1|')
-    port=$(echo "$original_url" | grep -oP '://[^/]+:\K\d+' || true)
-
-    # Skip plain HTTP URLs — no TLS cert to verify
-    if [[ "$original_url" == http://* ]]; then
-        port=${port:-80}
-        log_debug "SKIP ${host}:${port} (plain HTTP, no TLS)"
+    # Check per-domain cert exists on disk
+    cert_file="$BASE/certs/domains/$clean_domain/server.crt"
+    if [[ ! -f "$cert_file" ]]; then
+        log_warn "SKIP ${clean_domain} — no per-domain cert on disk"
         ((skip++)) || :
         continue
     fi
 
-    port=${port:-443}
-
-    # Dedup by host:port — same endpoint, same cert
-    key="${host}:${port}"
-    if [[ -n "${seen[$key]+x}" ]]; then continue; fi
-    seen[$key]=1
-
-    # Fetch the server certificate and verify against VitrumCA
-    if verify_output=$(openssl s_client -connect "${host}:${port}" -CAfile "$CA_CERT" \
-            -verify_return_error -brief </dev/null 2>&1); then
-        log_info "PASS ${host}:${port}"
-        ((pass++)) || :
-    else
-        # Distinguish connection failures from verification failures
-        if echo "$verify_output" | grep -qi "verify error\|certificate verify failed"; then
-            log_error "FAIL ${host}:${port} — cert NOT issued by VitrumCA"
-            log_error "  $(echo "$verify_output" | grep -i 'verify error')"
-        else
-            log_warn "SKIP ${host}:${port} — connection failed"
-            log_warn "  $(echo "$verify_output" | tail -1)"
-            ((skip++)) || :
-            continue
-        fi
+    # Verify cert is issued by VitrumCA
+    if ! openssl verify -CAfile "$CA_CERT" "$cert_file" >/dev/null 2>&1; then
+        log_error "FAIL ${clean_domain} — cert NOT issued by VitrumCA"
         ((fail++)) || :
+        continue
     fi
-done <<< "$nexus_proxied_url_pairs"
+
+    # Verify cert SAN matches exactly this domain (no wildcards, no extra SANs)
+    san=$(openssl x509 -in "$cert_file" -noout -ext subjectAltName 2>/dev/null \
+        | grep -oP 'DNS:\K[^,\s]+' || true)
+
+    if [[ "$san" != "$clean_domain" ]]; then
+        log_error "FAIL ${clean_domain} — SAN mismatch: expected '${clean_domain}', got '${san}'"
+        ((fail++)) || :
+        continue
+    fi
+
+    # Verify keyUsage includes digitalSignature
+    key_usage=$(openssl x509 -in "$cert_file" -noout -ext keyUsage 2>/dev/null || true)
+    if ! echo "$key_usage" | grep -q "Digital Signature"; then
+        log_error "FAIL ${clean_domain} — missing digitalSignature in keyUsage"
+        ((fail++)) || :
+        continue
+    fi
+
+    log_info "PASS ${clean_domain}"
+    ((pass++)) || :
+done
 
 log_notify "Verification complete: ${pass} passed, ${fail} failed, ${skip} skipped"
 
