@@ -12,3 +12,6 @@ Vitrum 用于在隔离网络环境下，利用已有的 Nexus 代理服务，配
 ## 关于 nexus-proxied-urls.txt 文件
 
 此文件列出了此隔离网络环境下被 Nexus 服务代理的 URL。例如 https://dl.k8s.io 被 https://mirrors.sangfor.com/nexus/repository/k8s/ 代理，当需要从链接 https://dl.k8s.io/v1.35.1/bin/linux/386/kubectl 下载 kubectl 工具，可以请求 Nexus 代理链接 https://mirrors.sangfor.com/nexus/repository/k8s/v1.35.1/bin/linux/386/kubectl。 Maven、PyPi 等依赖同理。
+
+## 关于 Nginx 证书
+由于 domains 和 里面包含的域名会非常多，应当为每个域名单独生成 SSL 证书，接到客户端请求后，Nginx 返回对应域名的证书。对于 HTTPS 协议，可以利用 SNI 特性。
