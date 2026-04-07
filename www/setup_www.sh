@@ -98,25 +98,23 @@ function generate_domain_cert()
         -addext "subjectAltName=DNS:$domain" \
         -addext "keyUsage=digitalSignature,keyEncipherment,dataEncipherment" \
         -addext "extendedKeyUsage=serverAuth" 2>/dev/null
+    # Derive a unique serial from the domain name (avoids shared .srl race in parallel)
+    local serial
+    serial=$(echo -n "$domain" | openssl dgst -sha256 -hex 2>/dev/null | awk '{print $NF}' | cut -c1-16)
     openssl x509 -req -in "$cert_dir/server.csr" \
         -CA "$BASE/ca/VitrumCA.pem" -CAkey "$BASE/ca/VitrumCA.key" \
-        -CAcreateserial -out "$cert_dir/server.crt" \
+        -set_serial "0x${serial}" -out "$cert_dir/server.crt" \
         -days 3650 -sha256 \
         -copy_extensions copyall 2>/dev/null
 }
+declare -fx generate_domain_cert
 
 # Generate per-domain certs
 log_info "Generating per-domain certificates..."
-domain_cert_failures=0
-for domain in $domains; do
-    clean_domain="${domain%%:*}"
-    if generate_domain_cert "$clean_domain"; then
-        log_trace "  cert: $clean_domain"
-    else
-        log_warn "  cert FAILED: $clean_domain"
-        ((domain_cert_failures++)) || :
-    fi
-done
+
+uniq_clean_domains=$(printf '%s\n' $domains | sed 's/:.*$//' | sort -u)
+echo "$uniq_clean_domains" | xargs -P "$(nproc)" -I{} bash -c 'generate_domain_cert "{}"'
+domain_cert_failures=$(echo "$uniq_clean_domains" | while read d; do [[ -f "$BASE/certs/domains/$d/server.crt" ]] || echo fail; done | wc -l)
 log_info "Generated $(ls -1d "$BASE/certs/domains"/*/ 2>/dev/null | wc -l) per-domain certificates ($domain_cert_failures failures)"
 
 # Generate shared SAN server certificate as fallback for the default server block
