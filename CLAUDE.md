@@ -54,7 +54,7 @@ vitrum/
 ./www/download_www.sh https://example.com/file.tar.gz
 
 # Client bootstrap (run on client machines)
-curl -fsSLk https://<server-ip>/setup | bash
+curl -fsSL http://<server-ip>/setup | bash
 ```
 
 All setup requires root access.

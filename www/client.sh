@@ -79,5 +79,5 @@ CLIENT_EOF
     chmod +x "$script_file"
 
     log_info "Generated client setup script at ${script_file}"
-    log_info "Clients can bootstrap with: curl -fsSLk https://${MY_IP}/setup | bash"
+    log_info "Clients can bootstrap with: curl -fsSL http://${MY_IP}/setup | bash"
 }
