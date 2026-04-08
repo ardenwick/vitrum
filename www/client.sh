@@ -18,12 +18,13 @@ function generate_client_script()
     declare -x repr_VITRUM_CA_CERT="$(declare -p VITRUM_CA_CERT)"
     declare -x repr_VITRUM_HOSTS_ENTRIES="$(declare -p VITRUM_HOSTS_ENTRIES)"
     declare -x repr_VITRUM_GIT_WRAPPER="$(declare -p VITRUM_GIT_WRAPPER)"
+    declare -x repr_install_ca="$(declare -pf install_ca)"
     declare -x repr_install_git_wrapper="$(declare -pf install_git_wrapper)"
     declare -x repr_logging="$(tail -n +2 "$wwwdir/logging.sh")"
 
     envsubst '
         ${repr_VITRUM_SERVER} ${repr_VITRUM_CA_CERT} ${repr_VITRUM_HOSTS_ENTRIES} ${repr_VITRUM_GIT_WRAPPER}
-        ${repr_install_git_wrapper} ${repr_logging}
+        ${repr_install_ca} ${repr_install_git_wrapper} ${repr_logging}
     ' > "$script_file" <<'CLIENT_EOF'
 #!/bin/bash
 set -eE
@@ -34,6 +35,9 @@ ${repr_VITRUM_SERVER}
 ${repr_VITRUM_CA_CERT}
 ${repr_VITRUM_HOSTS_ENTRIES}
 ${repr_VITRUM_GIT_WRAPPER}
+
+${repr_install_ca}
+${repr_install_git_wrapper}
 
 # ==============================
 # Client setup logic
@@ -46,25 +50,8 @@ fi
 
 log_notify "Configuring this machine to use Vitrum server at $VITRUM_SERVER"
 
-install_ca() {
-    if [ -d /usr/local/share/ca-certificates ]; then
-        echo "$VITRUM_CA_CERT" > /usr/local/share/ca-certificates/VitrumCA.crt
-        update-ca-certificates
-    elif [ -d /etc/pki/ca-trust/source/anchors ]; then
-        echo "$VITRUM_CA_CERT" > /etc/pki/ca-trust/source/anchors/VitrumCA.pem
-        update-ca-trust
-    elif [ -d /etc/pki/trust/anchors ]; then
-        echo "$VITRUM_CA_CERT" > /etc/pki/trust/anchors/VitrumCA.pem
-        update-ca-certificates
-    else
-        log_warn "Unknown OS — manually install the CA certificate"
-        echo "$VITRUM_CA_CERT"
-        return 1
-    fi
-}
-
 log_info "Installing VitrumCA into system trust store"
-install_ca
+install_ca "$VITRUM_CA_CERT"
 
 log_info "Updating /etc/hosts"
 start_marker="### SELF_MIRRORED_DOMAINS BEGIN"
@@ -83,7 +70,6 @@ sed -i "/$start_marker/,/$end_marker/d" "$tmp_hosts"
 mv "$tmp_hosts" /etc/hosts
 
 log_info "Installing git wrapper"
-${repr_install_git_wrapper}
 install_git_wrapper "/usr/local/share/vitrum/bin" "$VITRUM_GIT_WRAPPER"
 
 log_notify "Vitrum client setup complete (server: $VITRUM_SERVER)"

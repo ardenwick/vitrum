@@ -69,7 +69,8 @@ update_etc_hosts "$domains"
 
 source "$mydir/certs.sh"
 generate_all_certs "$domains"
-install_ca_to_trust_store
+log_info "Installing CA to system trust store..."
+install_ca "$(cat "$BASE/ca/VitrumCA.pem")"
 
 source "$mydir/nginx.sh"
 generate_nginx_config "$domains" "$nexus_proxied_url_pairs"

@@ -37,6 +37,27 @@ function generate_ip_host_pairs()
     done
 }
 
+# Install a CA certificate into the system trust store.
+# Usage: install_ca <ca_cert_content>
+function install_ca()
+{
+    local ca_cert="$1"
+    if [ -d /usr/local/share/ca-certificates ]; then
+        echo "$ca_cert" > /usr/local/share/ca-certificates/VitrumCA.crt
+        update-ca-certificates
+    elif [ -d /etc/pki/ca-trust/source/anchors ]; then
+        echo "$ca_cert" > /etc/pki/ca-trust/source/anchors/VitrumCA.pem
+        update-ca-trust
+    elif [ -d /etc/pki/trust/anchors ]; then
+        echo "$ca_cert" > /etc/pki/trust/anchors/VitrumCA.pem
+        update-ca-certificates
+    else
+        log_warn "Unknown OS — manually install the CA certificate"
+        echo "$ca_cert"
+        return 1
+    fi
+}
+
 # Install a git wrapper into PATH for all shell types.
 # Usage: install_git_wrapper <bin_dir> [wrapper_content]
 #   bin_dir         — directory containing the git wrapper (must already exist or be created)

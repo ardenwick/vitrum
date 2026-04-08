@@ -107,10 +107,3 @@ EOF
     openssl x509 -req -in "$certs_dir/server.csr" -CA "$ca_dir/VitrumCA.pem" -CAkey "$ca_dir/VitrumCA.key" \
         -CAcreateserial -out "$certs_dir/server.crt" -days 3650 -sha256 -extensions v3_req -extfile "$certs_dir/server.conf"
 }
-
-function install_ca_to_trust_store()
-{
-    log_info "Installing CA to system trust store..."
-    cp "$BASE/ca/VitrumCA.pem" /usr/local/share/ca-certificates/VitrumCA.crt
-    update-ca-certificates
-}
