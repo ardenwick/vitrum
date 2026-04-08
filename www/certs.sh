@@ -26,19 +26,31 @@ function generate_domain_cert()
     local cert_dir="$BASE/certs/domains/$domain"
     mkdir -p "$cert_dir"
 
+    cat > "$cert_dir/server.conf" <<CERT_EOF
+[req]
+distinguished_name = req_dn
+req_extensions = v3_req
+prompt = no
+
+[req_dn]
+CN = $domain
+
+[v3_req]
+keyUsage = digitalSignature, keyEncipherment, dataEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:$domain
+CERT_EOF
+
     openssl genrsa -out "$cert_dir/server.key" 2048 2>/dev/null
     openssl req -new -key "$cert_dir/server.key" -out "$cert_dir/server.csr" \
-        -subj "/CN=$domain" \
-        -addext "subjectAltName=DNS:$domain" \
-        -addext "keyUsage=digitalSignature,keyEncipherment,dataEncipherment" \
-        -addext "extendedKeyUsage=serverAuth" 2>/dev/null
+        -config "$cert_dir/server.conf" 2>/dev/null
     local serial
     serial=$(echo -n "$domain" | openssl dgst -sha256 -hex 2>/dev/null | awk '{print $NF}' | cut -c1-16)
     openssl x509 -req -in "$cert_dir/server.csr" \
         -CA "$BASE/ca/VitrumCA.pem" -CAkey "$BASE/ca/VitrumCA.key" \
         -set_serial "0x${serial}" -out "$cert_dir/server.crt" \
         -days 3650 -sha256 \
-        -copy_extensions copyall 2>/dev/null
+        -extensions v3_req -extfile "$cert_dir/server.conf" 2>/dev/null
 }
 declare -fx generate_domain_cert
 
