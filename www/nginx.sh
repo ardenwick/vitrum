@@ -142,7 +142,7 @@ location / {
         proxy_pass $nexus_backend;
     }
 
-    try_files /$host$request_uri =404;
+    try_files /$host$uri$safe_args =404;
 
     autoindex on;
     tcp_nopush on;
@@ -174,6 +174,13 @@ server_names_hash_bucket_size 128;
 map "$host$request_uri" $nexus_backend {
     default "";
 ${sorted_entries}
+}
+
+# Encode query string separator for Windows-compatible static file lookup
+# ? → @3f so that /path?v=1 maps to /path@3fv=1 on disk
+map "$is_args$args" $safe_args {
+    default "";
+    "~^\?(.+)$" "@3f$1";
 }
 ${domain_blocks}
 # Default fallback server block (shared SAN cert)

@@ -14,6 +14,14 @@ urldecode() {
   printf "%b" "${url_encoded//%/\\x}"
 }
 
+# Encode characters that are invalid on Windows/NTFS filesystems
+sanitize_path() {
+    local p="$1"
+    p="${p//@/@40}"
+    p="${p//\?/@3f}"
+    echo "$p"
+}
+
 download_url() {(
     cd www
     local url=$1
@@ -31,8 +39,10 @@ download_url() {(
         path="/index.html"
     fi
 
-    local local_dir="$domain${path%/*}"
-    local local_file="$domain$path"
+    local local_dir
+    local_dir=$(sanitize_path "$domain${path%/*}")
+    local local_file
+    local_file=$(sanitize_path "$domain$path")
 
     if [ -f "$local_file" ]; then
         log_debug "Already exists: $local_file"
