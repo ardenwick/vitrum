@@ -1,24 +1,6 @@
 #!/bin/bash
 # Certificate generation: CA, per-domain certs, shared SAN fallback
 
-# Collapses subdomains into wildcard SAN entries where possible
-function get_dns_alt_names()
-{
-    local domains="$1"
-    local i=0
-    for domain in $domains; do
-        local clean_domain="${domain%%:*}"
-        local current_domain="$clean_domain" prefix=""
-        while [ $(echo -n "${current_domain#*.}" | wc -c) -gt 10 ]; do
-            if [[ "$current_domain" == *"."* ]]; then
-                current_domain="${current_domain#*.}"
-                prefix="*."
-            else break; fi
-        done
-        echo "DNS.$((i++)) = ${prefix}${current_domain}"
-    done | sort -u
-}
-
 # Generate a cert for a single domain, signed by VitrumCA
 function generate_domain_cert()
 {
@@ -80,11 +62,24 @@ function generate_all_certs()
     domain_cert_failures=$(echo "$uniq_clean_domains" | while read d; do [[ -f "$certs_dir/domains/$d/server.crt" ]] || echo fail; done | wc -l)
     log_info "Generated $(ls -1d "$certs_dir/domains"/*/ 2>/dev/null | wc -l) per-domain certificates ($domain_cert_failures failures)"
 
-    # Shared SAN fallback
-    log_info "Generating shared SAN server certificate..."
-    declare -x DNS_ALT_NAMES
-    DNS_ALT_NAMES=$(get_dns_alt_names "$domains")
-    envsubst '${DNS_ALT_NAMES}' > "$certs_dir/server.conf" <<'EOF'
+    # Shared SAN fallback — only include SANs for domains that failed per-domain generation.
+    # If all per-domain certs succeeded, generate a minimal fallback with just the server IP.
+    local fallback_san=""
+    if [[ "$domain_cert_failures" -gt 0 ]]; then
+        log_info "Generating shared SAN fallback for $domain_cert_failures failed domains..."
+        local failed_domains
+        failed_domains=$(echo "$uniq_clean_domains" | while read d; do [[ -f "$certs_dir/domains/$d/server.crt" ]] || echo "$d"; done)
+        local i=0
+        while read d; do
+            fallback_san+="DNS.$((i++)) = $d"$'\n'
+        done <<< "$failed_domains"
+    else
+        log_info "All per-domain certs succeeded, generating minimal fallback cert..."
+        fallback_san="IP.0 = $MY_IP"
+    fi
+
+    declare -x FALLBACK_SAN="$fallback_san"
+    envsubst '${FALLBACK_SAN}' > "$certs_dir/server.conf" <<'EOF'
 [req]
 distinguished_name = req_distinguished_name
 req_extensions = v3_req
@@ -99,7 +94,7 @@ extendedKeyUsage = serverAuth
 subjectAltName = @alt_names
 
 [alt_names]
-${DNS_ALT_NAMES}
+${FALLBACK_SAN}
 EOF
 
     openssl genrsa -out "$certs_dir/server.key" 2048
