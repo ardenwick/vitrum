@@ -18,8 +18,8 @@ function generate_client_script()
     declare -x repr_VITRUM_CA_CERT="$(declare -p VITRUM_CA_CERT)"
     declare -x repr_VITRUM_HOSTS_ENTRIES="$(declare -p VITRUM_HOSTS_ENTRIES)"
     declare -x repr_VITRUM_GIT_WRAPPER="$(declare -p VITRUM_GIT_WRAPPER)"
-    declare -x repr_install_ca="$(declare -pf install_ca)"
-    declare -x repr_install_git_wrapper="$(declare -pf install_git_wrapper)"
+    declare -x repr_install_ca="$(declare -f install_ca)"
+    declare -x repr_install_git_wrapper="$(declare -f install_git_wrapper)"
     declare -x repr_logging="$(tail -n +2 "$wwwdir/logging.sh")"
 
     envsubst '
