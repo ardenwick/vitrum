@@ -88,6 +88,9 @@ generate_nginx_config "$domains" "$nexus_proxied_url_pairs"
 source "$mydir/client.sh"
 generate_client_script "$domains"
 
+source "$mydir/k8s.sh"
+generate_k8s_script "$domains"
+
 deploy_nginx_container "$nexus_proxied_url_pairs"
 
 log_notify "Vitrum WWW server setup complete"

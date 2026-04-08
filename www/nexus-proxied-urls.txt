@@ -405,3 +405,4 @@ http://mirrors.sangfor.org/nexus/repository/pytorch-pypi-cpu/	https://sonatype-n
 http://mirrors.sangfor.org/nexus/repository/archives-openeuler/	https://archives.openeuler.openatom.cn/
 http://mirrors.sangfor.org/nexus/repository/solaris-release/	http://pkg.oracle.com/solaris/release/
 http://mirrors.sangfor.org/nexus/repository/githubusercontent-raw/	https://raw.githubusercontent.com/
+http://mirrors.sangfor.org/nexus/repository/winget-source/	https://mirrors.ustc.edu.cn/winget-source/

@@ -131,9 +131,14 @@ proxy_read_timeout 300s;
 proxy_send_timeout 300s;
 proxy_buffering off;
 
-# Client bootstrap endpoint
+# Client bootstrap endpoints
 location = /setup {
     alias ${BASE}/client/setup-client.sh;
+    default_type text/plain;
+}
+
+location = /setup_k8s {
+    alias ${BASE}/client/setup-k8s.sh;
     default_type text/plain;
 }
 

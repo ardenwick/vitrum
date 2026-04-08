@@ -1,38 +1,140 @@
 #!/bin/bash
 # Certificate generation: CA, per-domain certs, shared SAN fallback
 
-# Generate a cert for a single domain, signed by VitrumCA
-function generate_domain_cert()
-{
-    local domain="${1%%:*}"
-    local cert_dir="$BASE/certs/domains/$domain"
-    mkdir -p "$cert_dir"
 
-    cat > "$cert_dir/server.conf" <<CERT_EOF
-[req]
+# Generate an OpenSSL config file for certificate signing.
+# Usage: generate_ssl_conf <output_file> <cn> <san>
+#   cn  — Common Name (e.g. "github.com", "vitrum-proxy")
+#   san — subjectAltName entries for [alt_names] section.
+#         Single-line: "DNS:github.com" or "DNS:a.com,DNS:b.com"
+#         Multi-line: "DNS.0 = a.com\nDNS.1 = b.com" (pre-formatted [alt_names] body)
+#   For single-line values, automatically converts to numbered [alt_names] format.
+declare -x CERT_CONF_TEMPLATE='[req]
 distinguished_name = req_dn
 req_extensions = v3_req
 prompt = no
 
 [req_dn]
-CN = $domain
+CN = ${CERT_CN}
 
 [v3_req]
 keyUsage = digitalSignature, keyEncipherment, dataEncipherment
 extendedKeyUsage = serverAuth
-subjectAltName = DNS:$domain
-CERT_EOF
+subjectAltName = @alt_names
+
+[alt_names]
+${CERT_SAN}'
+
+function generate_ssl_conf()
+{
+    local output_file="$1" cn="$2" san="$3"
+
+    # Convert single-line comma-separated SANs to numbered [alt_names] format
+    if [[ "$san" != *$'\n'* ]]; then
+        local i=0 converted=""
+        IFS=',' read -ra entries <<< "$san"
+        for entry in "${entries[@]}"; do
+            entry="${entry# }"
+            local type="${entry%%:*}"
+            local value="${entry#*:}"
+            converted+="${type}.${i} = ${value}"$'\n'
+            ((i++)) || :
+        done
+        san="$converted"
+    fi
+
+    declare -x CERT_CN="$cn" CERT_SAN="$san"
+    envsubst '${CERT_CN} ${CERT_SAN}' <<< "$CERT_CONF_TEMPLATE" > "$output_file"
+}
+declare -fx generate_ssl_conf
+
+# Initialize an openssl ca database in a directory.
+# Usage: init_ca_database <dir> <ca_cert> <ca_key> [default_days]
+#   Creates index.txt, serial, and ca.conf for use with `openssl ca`.
+# Intended for parallel `openssl ca` operations rather than typical usage.
+function init_ca_database()
+{
+    local dir="$1" ca_cert="$2" ca_key="$3" default_days="${4:-3650}"
+
+    touch "$dir/index.txt"
+    echo "01" > "$dir/serial"
+
+    cat > "$dir/ca.conf" <<CA_CONF_EOF
+[ca]
+default_ca = vitrum_ca
+
+[vitrum_ca]
+database       = $dir/index.txt
+serial         = $dir/serial
+new_certs_dir  = $dir
+certificate    = $ca_cert
+private_key    = $ca_key
+default_md     = sha256
+default_days   = $default_days
+policy         = policy_any
+copy_extensions = copyall
+
+[policy_any]
+countryName            = optional
+stateOrProvinceName    = optional
+organizationName       = optional
+organizationalUnitName = optional
+commonName             = supplied
+emailAddress           = optional
+CA_CONF_EOF
+}
+declare -fx init_ca_database
+
+# Generate and sign a certificate in one step.
+# Usage: sign_cert <ca_cert> <ca_key> <cert_dir> <cn> <san>
+function sign_cert()
+{
+    local ca_cert="$1" ca_key="$2" cert_dir="$3" cn="$4" san="$5"
+    mkdir -p "$cert_dir"
+
+    generate_ssl_conf "$cert_dir/server.conf" "$cn" "$san"
+    init_ca_database "$cert_dir" "$ca_cert" "$ca_key"
 
     openssl genrsa -out "$cert_dir/server.key" 2048 2>/dev/null
     openssl req -new -key "$cert_dir/server.key" -out "$cert_dir/server.csr" \
         -config "$cert_dir/server.conf" 2>/dev/null
-    local serial
-    serial=$(echo -n "$domain" | openssl dgst -sha256 -hex 2>/dev/null | awk '{print $NF}' | cut -c1-16)
-    openssl x509 -req -in "$cert_dir/server.csr" \
-        -CA "$BASE/ca/VitrumCA.pem" -CAkey "$BASE/ca/VitrumCA.key" \
-        -set_serial "0x${serial}" -out "$cert_dir/server.crt" \
-        -days 3650 -sha256 \
-        -extensions v3_req -extfile "$cert_dir/server.conf" 2>/dev/null
+    openssl ca -batch -notext \
+        -config "$cert_dir/ca.conf" \
+        -in "$cert_dir/server.csr" -out "$cert_dir/server.crt" \
+        -extensions v3_req -extfile "$cert_dir/server.conf" \
+        -startdate "$(date -u -d '1 day ago' +'%y%m%d%H%M%SZ')" \
+        2>"$cert_dir/openssl_ca.err.log"
+    find "$cert_dir/openssl_ca.err.log" -size 0 -delete
+}
+declare -fx sign_cert
+
+# Install a CA certificate into the system trust store.
+# Usage: install_ca <ca_cert_content>
+function install_ca()
+{
+    local ca_cert="$1"
+    if [ -d /usr/local/share/ca-certificates ]; then
+        echo "$ca_cert" > /usr/local/share/ca-certificates/VitrumCA.crt
+        update-ca-certificates
+    elif [ -d /etc/pki/ca-trust/source/anchors ]; then
+        echo "$ca_cert" > /etc/pki/ca-trust/source/anchors/VitrumCA.pem
+        update-ca-trust
+    elif [ -d /etc/pki/trust/anchors ]; then
+        echo "$ca_cert" > /etc/pki/trust/anchors/VitrumCA.pem
+        update-ca-certificates
+    else
+        log_warn "Unknown OS — manually install the CA certificate"
+        echo "$ca_cert"
+        return 1
+    fi
+}
+
+# Generate a cert for a single domain, signed by VitrumCA
+function generate_domain_cert()
+{
+    local domain="${1%%:*}"
+    sign_cert "$BASE/ca/VitrumCA.pem" "$BASE/ca/VitrumCA.key" \
+        "$BASE/certs/domains/$domain" "$domain" "DNS:$domain"
 }
 declare -fx generate_domain_cert
 
@@ -62,8 +164,7 @@ function generate_all_certs()
     domain_cert_failures=$(echo "$uniq_clean_domains" | while read d; do [[ -f "$certs_dir/domains/$d/server.crt" ]] || echo fail; done | wc -l)
     log_info "Generated $(ls -1d "$certs_dir/domains"/*/ 2>/dev/null | wc -l) per-domain certificates ($domain_cert_failures failures)"
 
-    # Shared SAN fallback — only include SANs for domains that failed per-domain generation.
-    # If all per-domain certs succeeded, generate a minimal fallback with just the server IP.
+    # Shared SAN fallback
     local fallback_san=""
     if [[ "$domain_cert_failures" -gt 0 ]]; then
         log_info "Generating shared SAN fallback for $domain_cert_failures failed domains..."
@@ -75,30 +176,9 @@ function generate_all_certs()
         done <<< "$failed_domains"
     else
         log_info "All per-domain certs succeeded, generating minimal fallback cert..."
-        fallback_san="IP.0 = $MY_IP"
+        fallback_san="IP:$MY_IP"
     fi
 
-    declare -x FALLBACK_SAN="$fallback_san"
-    envsubst '${FALLBACK_SAN}' > "$certs_dir/server.conf" <<'EOF'
-[req]
-distinguished_name = req_distinguished_name
-req_extensions = v3_req
-prompt = no
-
-[req_distinguished_name]
-CN = vitrum-proxy
-
-[v3_req]
-keyUsage = digitalSignature, keyEncipherment, dataEncipherment
-extendedKeyUsage = serverAuth
-subjectAltName = @alt_names
-
-[alt_names]
-${FALLBACK_SAN}
-EOF
-
-    openssl genrsa -out "$certs_dir/server.key" 2048
-    openssl req -new -key "$certs_dir/server.key" -out "$certs_dir/server.csr" -config "$certs_dir/server.conf"
-    openssl x509 -req -in "$certs_dir/server.csr" -CA "$ca_dir/VitrumCA.pem" -CAkey "$ca_dir/VitrumCA.key" \
-        -CAcreateserial -out "$certs_dir/server.crt" -days 3650 -sha256 -extensions v3_req -extfile "$certs_dir/server.conf"
+    sign_cert "$ca_dir/VitrumCA.pem" "$ca_dir/VitrumCA.key" \
+        "$certs_dir" "vitrum-proxy" "$fallback_san"
 }

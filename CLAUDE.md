@@ -30,10 +30,14 @@ vitrum/
     ├── certs.sh             # CA + per-domain cert generation + shared SAN fallback
     ├── nginx.sh             # Nginx config generation: proxy map, per-domain SNI server blocks
     ├── client.sh            # Client bootstrap script generation (served at /setup)
+    ├── k8s.sh               # K8s setup script generation (served at /setup_k8s)
     ├── verify_certs.sh      # Per-domain cert validation (CA chain, SAN, keyUsage)
     ├── download_www.sh      # Downloads files from URLs into local static cache
     ├── nexus-proxied-urls.txt  # ~400 NEXUS_URL ORIGINAL_URL mappings
-    └── domains.txt          # Domains served purely from local static files
+    ├── domains.txt          # Domains served purely from local static files
+    └── templates/
+        ├── setup_client.sh.tpl   # Client bootstrap template
+        └── setup_k8s.sh.tpl      # K8s cluster setup template (DNS + optional pod CA injection)
 ```
 
 ## Setup Commands
@@ -54,7 +58,15 @@ vitrum/
 ./www/download_www.sh https://example.com/file.tar.gz
 
 # Client bootstrap (run on client machines)
-curl -fsSL http://<server-ip>/setup | bash
+curl -sS http://<server-ip>/setup | bash
+
+# Kubernetes cluster setup (run on machine with kubectl + cluster-admin)
+curl -sS http://<server-ip>/setup_k8s | bash                    # DNS + node CA only
+curl -sS http://<server-ip>/setup_k8s | INJECT_MODE=all bash     # Auto-inject CA into all pods
+curl -sS http://<server-ip>/setup_k8s | INJECT_MODE=labeled bash  # Only pods with label vitrum.io/inject-ca=true
+
+# Kubernetes cluster uninstall
+curl -sS http://<server-ip>/uninstall_k8s | bash
 ```
 
 All setup requires root access.
@@ -68,6 +80,30 @@ All setup requires root access.
 - **Client endpoint**: `GET /setup` serves a self-contained bootstrap script with baked-in CA, hosts entries, and git wrapper
 - The git wrapper removes itself from PATH before calling real `git` to avoid infinite recursion
 - Internal mirror endpoints: `mirrors.sangfor.org` and `mirrors.sangfor.com`
+
+## Kubernetes Setup (`/setup_k8s`)
+
+The k8s setup script configures clusters via kubectl:
+
+1. **CoreDNS hijacking** — patches Corefile to serve Vitrum domains from local hosts file
+2. **Node CA installation** — DaemonSet installs VitrumCA into host trust stores
+3. **Pod CA injection** (optional) — MutatingWebhook patches pods with init container that updates container trust store
+
+**INJECT_MODE environment variable:**
+- `INJECT_MODE=` (unset): DNS + node CA only
+- `INJECT_MODE=all`: Inject CA into all pods (except kube-system, vitrum-system)
+- `INJECT_MODE=annotated`: Only inject pods with label `vitrum.io/inject-ca=true`
+
+**Cluster-scoped resources created:**
+- MutatingWebhookConfiguration `vitrum-ca-injector`
+- ClusterRole `vitrum-configmap-creator`
+- ClusterRoleBinding `vitrum-webhook-configmap-creator`
+
+**Namespace resources (vitrum-system):**
+- Deployment `vitrum-webhook` (nginx + njs)
+- Service `vitrum-webhook`
+- ConfigMaps: `vitrum-ca`, `vitrum-webhook-njs`, `vitrum-webhook-nginx`
+- Secret `vitrum-webhook-tls`
 
 ## Language and Tools
 
