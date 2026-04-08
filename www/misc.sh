@@ -1,0 +1,69 @@
+#!/bin/bash
+# Common utilities shared by all www/ scripts
+
+declare -x BASE="${BASE:-/data/www}"
+declare -x DOMAINS_FILE="domains.txt"
+declare -x MY_IP=$(ip route get 8 | grep -Po '(?<=src )[^ ]+')
+
+wwwdir="$(cd "$(dirname "$BASH_SOURCE")" && pwd)"
+source "$wwwdir/logging.sh"
+
+function setup_stacktrace_trap()
+{
+    _stacktrace() {
+        local exit_code=$?
+        log_error "Command failed with exit code ${exit_code}"
+        log_error "Stack trace (most recent call last):"
+        local i
+        for (( i=${#FUNCNAME[@]}-1; i>=1; i-- )); do
+            log_error "  ${BASH_SOURCE[$i]}:${BASH_LINENO[$i-1]} in ${FUNCNAME[$i]}()"
+        done
+    }
+    trap '_stacktrace' ERR
+}
+
+function load_domains()
+{
+    local nexus_file="$wwwdir/nexus-proxied-urls.txt"
+    { cat "$wwwdir/$DOMAINS_FILE"; awk '{print $2}' "$nexus_file" | sed -re 's|https?://([^/]+).*$|\1|g'; } | sort -u
+}
+
+function generate_ip_host_pairs()
+{
+    local domain_list=$1
+    for domain in $domain_list; do
+        [[ -z "$domain" || "$domain" =~ ^# ]] && continue
+        echo "$MY_IP ${domain%%:*}"
+    done
+}
+
+# Install a git wrapper into PATH for all shell types.
+# Usage: install_git_wrapper <bin_dir> [wrapper_content]
+#   bin_dir         — directory containing the git wrapper (must already exist or be created)
+#   wrapper_content — if provided, written to <bin_dir>/git; otherwise the file must already exist
+function install_git_wrapper()
+{
+    local bin_dir="$1"
+    local wrapper_content="${2:-}"
+
+    if [[ -n "$wrapper_content" ]]; then
+        mkdir -p "$bin_dir"
+        echo "$wrapper_content" > "$bin_dir/git"
+        chmod +x "$bin_dir/git"
+    fi
+
+    local profile_line="export PATH=\"${bin_dir}:\$PATH\""
+
+    # Login shells: /etc/profile sources /etc/profile.d/*.sh
+    mkdir -p /etc/profile.d/
+    if ! grep -qsF "$bin_dir" /etc/profile.d/vitrum-git.sh; then
+        echo "$profile_line" > /etc/profile.d/vitrum-git.sh
+    fi
+
+    # Non-login interactive shells: /etc/bash.bashrc (Debian) or /etc/bashrc (RHEL)
+    local bashrc="/etc/bash.bashrc"
+    [ -f "$bashrc" ] || bashrc="/etc/bashrc"
+    if [ -f "$bashrc" ] && ! grep -qF "$bin_dir" "$bashrc"; then
+        echo "$profile_line" >> "$bashrc"
+    fi
+}

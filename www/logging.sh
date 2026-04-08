@@ -1,16 +1,8 @@
 #!/bin/bash
 
-declare -g HOSTNAME=$(
-    if [[ "$USE_INTERNAL_IP" == true && -n "$SSH_CONNECTION" ]]; then
-        echo "$SSH_CONNECTION" | awk '{print$3}' # client IP, client port, server IP, server port
-    else
-        hostname -f
-    fi
-)
-
 # Logging facility
 export NORMAL=$'\e[0m' BOLD=$'\e[1m' FAINT=$'\e[2m' ITALIC=$'\e[3m' UNDERLINE=$'\e[4m' REVERSED=$'\e[7m'
-export RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BLUE=$'\e[34m' MAGENTA=$'\e[35m' CYAN=$'\e[36m' WHITE=$'\e[37m' 
+export RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BLUE=$'\e[34m' MAGENTA=$'\e[35m' CYAN=$'\e[36m' WHITE=$'\e[37m'
 export BG_RED=$'\e[41m' BG_GREEN=$'\e[42m' BG_YELLOW=$'\e[43m' BG_BLUE=$'\e[44m' BG_MAGENTA=$'\e[45m' BG_CYAN=$'\e[46m' BG_WHITE=$'\e[47m'
 export NC=$'\e[0m' RST=$'\e[0m'
 

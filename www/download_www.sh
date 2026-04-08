@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-_script_dir="$(cd "$(dirname "$0")" && pwd)"
-source "$_script_dir/../logging.sh"
+mydir="$(cd "$(dirname "$0")" && pwd)"
+source "$mydir/logging.sh"
 
 if ! command -v wget &>/dev/null; then
     log_fatal "wget not found, please install it first"

@@ -1,23 +1,11 @@
 #!/bin/bash
 set -eE
 
-BASE="${BASE:-/data/www}"
-
 mydir="$(cd "$(dirname "$BASH_SOURCE")" && pwd)"
 cd "$mydir"
 
-source "$mydir/logging.sh"
-
-_stacktrace() {
-    local exit_code=$?
-    log_error "Command failed with exit code ${exit_code}"
-    log_error "Stack trace (most recent call last):"
-    local i
-    for (( i=${#FUNCNAME[@]}-1; i>=1; i-- )); do
-        log_error "  ${BASH_SOURCE[$i]}:${BASH_LINENO[$i-1]} in ${FUNCNAME[$i]}()"
-    done
-}
-trap '_stacktrace' ERR
+source "$mydir/www/misc.sh"
+setup_stacktrace_trap
 
 pass=0
 fail=0

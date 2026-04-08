@@ -1,0 +1,193 @@
+#!/bin/bash
+# Nginx configuration generation: proxy map, per-domain server blocks, common config
+
+# Parse nexus-proxied-urls.txt, validate entries, and emit sorted nginx map entries.
+# Outputs map entries to stdout, one per line.
+# Exits with error if any entries are invalid.
+function build_proxy_map_entries()
+{
+    local nexus_proxied_url_pairs="$1"
+    local map_entries=""
+    local line_num=0
+    local errors=0
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        ((line_num++)) || :
+
+        [[ -z "$line" || "$line" =~ ^[[:space:]]*$ || "$line" =~ ^# ]] && continue
+
+        local nexus_url=$(echo "$line" | awk '{print $1}')
+        local original_url=$(echo "$line" | awk '{print $2}')
+        local extra_fields=$(echo "$line" | awk '{print $3}')
+
+        if [[ -n "$extra_fields" ]]; then
+            log_error "nexus-proxied-urls.txt:${line_num}: too many fields (expected 2): $line"
+            ((errors++)); continue
+        fi
+        if [[ -z "$original_url" ]]; then
+            log_error "nexus-proxied-urls.txt:${line_num}: missing second URL: $line"
+            ((errors++)); continue
+        fi
+        if [[ ! "$nexus_url" =~ ^https?://[a-zA-Z0-9._-]+(:[0-9]+)?(/.*)?$ ]]; then
+            log_error "nexus-proxied-urls.txt:${line_num}: invalid nexus URL: $nexus_url"
+            ((errors++)); continue
+        fi
+        if [[ ! "$original_url" =~ ^https?://[a-zA-Z0-9._-]+(:[0-9]+)?(/.*)?$ ]]; then
+            log_error "nexus-proxied-urls.txt:${line_num}: invalid original URL: $original_url"
+            ((errors++)); continue
+        fi
+
+        local orig_domain=$(echo "$original_url" | sed -re 's|https?://([^/]+).*|\1|')
+        local orig_path=$(echo "$original_url" | sed -re 's|https?://[^/]+(/.*)$|\1|; t; s|.*||')
+        [[ -z "$orig_path" ]] && orig_path="/"
+
+        local escaped_domain=$(echo "$orig_domain" | sed 's/\./\\./g')
+        local escaped_path=$(echo "$orig_path" | sed 's/\./\\./g')
+
+        local nexus_base="$nexus_url"
+        if [[ "$nexus_base" != */ && "$orig_path" == */ ]]; then
+            nexus_base="${nexus_base}/"
+        fi
+
+        local entry_key="${escaped_domain}${escaped_path}(.*)"
+        local entry_value="${nexus_base}\$1"
+        local path_len=${#orig_path}
+        map_entries+="${path_len}|${orig_domain}|\"~^${entry_key}\" \"${entry_value}\";"$'\n'
+
+    done <<< "$nexus_proxied_url_pairs"
+
+    if [[ "$errors" -gt 0 ]]; then
+        log_error "nexus-proxied-urls.txt has ${errors} invalid entries. Fix them before continuing."
+        return 1
+    fi
+
+    echo "$map_entries" | sort -t'|' -k2,2 -k1,1nr | awk -F'|' '{print "    "$3}' | sed '/^[[:space:]]*$/d'
+}
+
+# Build per-domain server blocks for domains that have a per-domain cert.
+# Outputs nginx server block text to stdout.
+function build_domain_server_blocks()
+{
+    local domains="$1"
+    local extra_listen="$2"
+
+    for domain in $domains; do
+        local clean_domain="${domain%%:*}"
+        local cert_dir="/etc/nginx/certs/domains/$clean_domain"
+        if [[ -f "$BASE/certs/domains/$clean_domain/server.crt" ]]; then
+            cat <<BLOCK
+
+server {
+    listen 80;
+    listen 443 ssl;
+${extra_listen}
+    server_name ${clean_domain};
+    ssl_certificate     ${cert_dir}/server.crt;
+    ssl_certificate_key ${cert_dir}/server.key;
+    include /etc/nginx/vitrum-common.conf;
+}
+BLOCK
+        fi
+    done
+}
+
+function generate_nginx_config()
+{
+    local domains="$1"
+    local nexus_proxied_url_pairs="$2"
+
+    log_notify "Generating Nginx configuration"
+    mkdir -p "$BASE/nginx_conf/"
+
+    # Extra ports from original URLs
+    local extra_ports=$(echo "$nexus_proxied_url_pairs" | awk '{print $2}' \
+        | grep -oP '://[^/]+:(\d+)' | grep -oP '\d+$' \
+        | sort -un | grep -vE '^(80|443)$' || true)
+
+    local extra_listen=""
+    for port in $extra_ports; do
+        extra_listen+="    listen ${port};"$'\n'
+    done
+
+    # Common server directives (shared via include)
+    declare -x RESOLVER=$(awk '/^nameserver/{print $2; exit}' /run/systemd/resolve/resolv.conf 2>/dev/null \
+            || awk '/^nameserver/{print $2; exit}' /etc/resolv.conf)
+
+    envsubst '${BASE} ${RESOLVER}' > "$BASE/nginx_conf/vitrum-common.conf" <<'COMMON_EOF'
+server_name_in_redirect off;
+port_in_redirect off;
+index NO_SUCH_FILE;
+
+root ${BASE}/www;
+
+# resolver is required when proxy_pass uses a variable ($nexus_backend)
+resolver ${RESOLVER} valid=30s;
+proxy_ssl_verify off;
+proxy_http_version 1.1;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_connect_timeout 30s;
+proxy_read_timeout 300s;
+proxy_send_timeout 300s;
+proxy_buffering off;
+
+# Client bootstrap endpoint
+location = /setup {
+    alias ${BASE}/client/setup-client.sh;
+    default_type text/plain;
+}
+
+location / {
+    if ($nexus_backend != "") {
+        proxy_pass $nexus_backend;
+    }
+
+    try_files /$host$request_uri =404;
+
+    autoindex on;
+    tcp_nopush on;
+    sendfile on;
+    limit_rate 80m;
+}
+
+error_page 404 /404.html;
+location = /404.html {
+    return 404 "File Not Found in Local Repo: $host$request_uri\n";
+}
+
+error_log  /var/log/nginx/repo_error.log notice;
+access_log /var/log/nginx/repo_access.log;
+COMMON_EOF
+
+    # Assemble main config
+    local sorted_entries
+    sorted_entries=$(build_proxy_map_entries "$nexus_proxied_url_pairs")
+    local domain_blocks
+    domain_blocks=$(build_domain_server_blocks "$domains" "$extra_listen")
+
+    declare -x sorted_entries domain_blocks extra_listen
+    envsubst '${sorted_entries} ${domain_blocks} ${extra_listen}' > "$BASE/nginx_conf/default.conf" <<'NGINX_EOF'
+# Auto-generated — do not edit manually
+
+server_names_hash_bucket_size 128;
+
+map "$host$request_uri" $nexus_backend {
+    default "";
+${sorted_entries}
+}
+${domain_blocks}
+# Default fallback server block (shared SAN cert)
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+${extra_listen}
+    server_name _;
+    ssl_certificate     /etc/nginx/certs/server.crt;
+    ssl_certificate_key /etc/nginx/certs/server.key;
+    include /etc/nginx/vitrum-common.conf;
+}
+NGINX_EOF
+
+    local entry_count=$(echo "$sorted_entries" | grep -c '~^' || true)
+    log_info "Generated Nginx config with ${entry_count} proxy map entries"
+}
