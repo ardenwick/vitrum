@@ -29,23 +29,33 @@ function update_etc_hosts() {
 
 # Deploy Nginx Docker container
 function deploy_nginx_container() {
-    local nexus_proxied_url_pairs=$1
+    local nexus_proxied_url_pairs="$1"
     log_notify "Deploying Nginx Docker container"
     (
         set -x;
         docker stop internal-nginx-www 2>/dev/null || true
     )
 
-    local port_args="-p 80:80 -p 443:443"
-    for port in $(echo "$nexus_proxied_url_pairs" | awk '{print $2}' \
+    # Collect all desired ports: 80, 443, plus non-standard ports from nexus URLs
+    local all_ports="80 443"
+    all_ports+=" $(echo "$nexus_proxied_url_pairs" | awk '{print $2}' \
         | grep -oP '://[^/]+:(\d+)' | grep -oP '\d+$' \
-        | sort -un | grep -vE '^(80|443)$'); do
+        | sort -un | grep -vE '^(80|443)$')"
+
+    # Check each port, only bind free ones
+    local port_args=""
+    for port in $all_ports; do
         if ! ss -tlnp | grep -q ":${port} "; then
             port_args+=" -p ${port}:${port}"
         else
             log_warn "Port ${port} already in use, skipping"
         fi
     done
+
+    if [[ -z "$port_args" ]]; then
+        log_error "No ports available — cannot start Nginx container"
+        return 1
+    fi
 
     (
         set -x;
