@@ -131,24 +131,24 @@ proxy_read_timeout 300s;
 proxy_send_timeout 300s;
 proxy_buffering off;
 
-# Client bootstrap endpoints
-location = /setup {
-    alias ${BASE}/client/setup-client.sh;
+# Client-facing endpoints
+location = /integrate {
+    alias ${BASE}/client/integrate-client.sh;
     default_type text/plain;
 }
 
-location = /uninstall {
-    alias ${BASE}/client/uninstall-client.sh;
+location = /segregate {
+    alias ${BASE}/client/segregate-client.sh;
     default_type text/plain;
 }
 
-location = /setup_k8s {
-    alias ${BASE}/client/setup-k8s.sh;
+location = /integrate_k8s {
+    alias ${BASE}/client/integrate-k8s.sh;
     default_type text/plain;
 }
 
-location = /uninstall_k8s {
-    alias ${BASE}/client/uninstall-k8s.sh;
+location = /segregate_k8s {
+    alias ${BASE}/client/segregate-k8s.sh;
     default_type text/plain;
 }
 
@@ -167,7 +167,7 @@ location / {
 
 error_page 404 /404.html;
 location = /404.html {
-    return 404 "File Not Found in Local Repo: $host$request_uri\n";
+    return 404 "[Vitrum] File not found in local file system: $host$request_uri\n";
 }
 
 error_log  /var/log/nginx/repo_error.log notice;

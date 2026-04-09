@@ -1,17 +1,140 @@
-# Overview
+# Vitrum — 隔离网络透明镜像系统
 
-Vitrum 用于在隔离网络环境下，利用已有的 Nexus 代理服务，配合 DNS 劫持和 Nginx 代理，实现对 github.com、pypi.org、repo1.maven.org、mirrors.aliyun.com 等软件依赖包网址的“透明”访问。达到近似已连接 Internet 的开发体验。
+Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持和 Nginx 反向代理，实现对 GitHub、PyPI、Maven、npm、Docker Registry 等软件源的透明访问，提供近似直连互联网的开发体验。
 
-# 实现方式
+> **Vitrum**（拉丁语"玻璃"）— 透明，但隔离内外。
 
-当应用程序发出一个 URL 请求，如果此 URL 的前缀已存在于 nexus-proxied-urls.txt，则 Nginx 规则将 URL 改写为 Nexus 链接地址并转发请求到 Nexus；
-如果此 URL 无法找到对应的 Nexus 代理，则从本地文件系统寻找对应的静态文件；如果没有，返回 404 信息。
 
-本地静态文件服务相应的 DNS 配置、CA 和证书生成、Nginx 部署、从外网下载静态文件的脚本在 www 目录中。
+## 工作原理
 
-## 关于 nexus-proxied-urls.txt 文件
+当应用程序发出 URL 请求时，按以下顺序处理：
 
-此文件列出了此隔离网络环境下被 Nexus 服务代理的 URL。例如 https://dl.k8s.io 被 https://mirrors.sangfor.com/nexus/repository/k8s/ 代理，当需要从链接 https://dl.k8s.io/v1.35.1/bin/linux/386/kubectl 下载 kubectl 工具，可以请求 Nexus 代理链接 https://mirrors.sangfor.com/nexus/repository/k8s/v1.35.1/bin/linux/386/kubectl。 Maven、PyPi 等依赖同理。
+1. **Nexus 代理改写** — URL 前缀匹配 `nexus-proxied-urls.txt` 中的条目时，Nginx 将请求改写并转发至内部 Nexus 镜像
+2. **本地静态文件** — 无 Nexus 映射时，从 `/data/vitrum/www/` 下按 URL 路径查找对应的静态文件
+3. **404 回退** — 以上均未命中则返回 404
 
-## 关于 Nginx 证书
-由于 domains 和 里面包含的域名会非常多，应当为每个域名单独生成 SSL 证书，接到客户端请求后，Nginx 返回对应域名的证书。对于 HTTPS 协议，可以利用 SNI 特性。
+### nexus-proxied-urls.txt
+
+此文件记录了隔离网络下约 400 条 Nexus 代理映射。例如 `https://dl.k8s.io` 被 `https://mirrors.sangfor.com/nexus/repository/k8s/` 代理，当请求 `https://dl.k8s.io/v1.35.1/bin/linux/386/kubectl` 时，实际转发到对应的 Nexus 地址。Maven、PyPI 等依赖同理。
+
+### SSL 证书
+
+每个被代理的域名单独生成 SSL 证书（由内置 CA 签发），Nginx 利用 SNI 特性按域名返回对应证书。生成证书失败的域名回退到共享 SAN 证书。
+
+
+## 部署
+
+所有操作需要 root 权限。
+
+### 服务端安装
+
+```bash
+# 完整安装（git wrapper + WWW 服务）
+./setup_vitrum.sh
+
+# 仅 WWW 服务（SSL 证书、/etc/hosts、Nginx 容器）
+./www/setup_www.sh
+```
+
+### 客户端接入
+
+```bash
+# 安装（在客户端机器上执行）
+curl -sS http://<server-ip>/integrate | bash
+
+# 卸载
+curl -sS http://<server-ip>/segregate | bash
+```
+
+### Kubernetes 集群接入
+
+在拥有 cluster-admin 权限的机器上执行：
+
+```bash
+# 仅 DNS 劫持 + 节点 CA 安装
+curl -sS http://<server-ip>/integrate_k8s | bash
+
+# 仅注入带 vitrum.io/inject-ca=true 标签的 Pod
+curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=labeled bash
+
+# 自动注入 CA 到所有 Pod
+curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=all bash
+
+# 卸载
+curl -sS http://<server-ip>/segregate_k8s | bash
+```
+
+**INJECT_MODE 说明：**
+
+| 值 | 行为 |
+|---|---|
+| _(未设置)_ | 仅劫持 CoreDNS + 在每个节点安装 CA 证书 |
+| `labeled` | 以上 + 仅注入带 `vitrum.io/inject-ca=true` 标签的 Pod |
+| `all` | 以上 + 自动注入 CA 到所有 Pod（排除 kube-system、vitrum-system 命名空间） |
+
+### 验证与工具
+
+```bash
+# 端到端健康检查
+./check_vitrum.sh
+./www/verify_certs.sh
+
+# 下载静态文件到本地缓存
+./www/download_www.sh -l urls.txt
+./www/download_www.sh https://example.com/file.tar.gz
+```
+
+
+## 目录结构
+
+```
+vitrum/
+├── setup_vitrum.sh             # 入口：安装 git wrapper，执行 www/setup_www.sh
+├── check_vitrum.sh             # 端到端健康检查
+├── bin/git                     # Git wrapper：改写 GitHub/Gitee/GitLab URL 到内部镜像
+└── www/
+    ├── setup_www.sh            # 编排脚本：加载各模块，执行安装流程
+    ├── logging.sh              # 分级日志
+    ├── misc.sh                 # 通用工具：域名加载、hosts 更新、git wrapper 安装等
+    ├── certs.sh                # CA 生成 + 逐域名证书 + 共享 SAN 回退证书
+    ├── nginx.sh                # Nginx 配置生成：代理 map、逐域名 SNI server block
+    ├── client.sh               # 客户端脚本生成（GET /integrate, /segregate）
+    ├── k8s.sh                  # K8s 脚本生成（GET /integrate_k8s, /segregate_k8s）
+    ├── verify_certs.sh         # 逐域名证书校验
+    ├── download_www.sh         # 从 URL 下载静态文件到本地缓存
+    ├── nexus-proxied-urls.txt  # Nexus 代理 URL 映射（~400 条）
+    ├── domains.txt             # 仅本地静态文件服务的域名列表
+    └── templates/
+        ├── integrate_client.sh.tpl     # 客户端安装模板
+        ├── integrate_k8s.sh.tpl        # K8s 集群安装模板
+        ├── segregate_client.sh.tpl       # 客户端卸载模板
+        └── segregate_k8s.sh.tpl          # K8s 集群卸载模板
+```
+
+
+## 关键基础设施
+
+| 组件 | 路径/说明 |
+|---|---|
+| CA 根证书 | `/data/vitrum/ca/VitrumCA.pem`（100 年有效期，重复执行 ./setup_www.sh 会保留已有文件） |
+| 各域名证书 | `/data/vitrum/certs/domains/<domain>/server.{key,crt}` |
+| 共享 SAN 回退证书 | `/data/vitrum/certs/server.{key,crt}`（通配符合并的 SAN） |
+| Nginx | Docker 容器 `internal-nginx-www`，监听 80/443 端口 |
+| 内部镜像地址 | `mirrors.sangfor.org`、`mirrors.sangfor.com` |
+
+### Kubernetes 资源
+
+集群级：
+- MutatingWebhookConfiguration `vitrum-ca-injector`
+- ClusterRole / ClusterRoleBinding `vitrum-configmap-creator`
+
+命名空间 `vitrum-system`：
+- Deployment `vitrum-webhook`（nginx + njs）
+- Service `vitrum-webhook`
+- ConfigMap：`vitrum-ca`、`vitrum-webhook-njs`、`vitrum-webhook-nginx`
+- Secret `vitrum-webhook-tls`
+
+
+## 技术栈
+
+纯 Bash/Shell。外部依赖：OpenSSL、Nginx、Docker、jq、wget/curl、envsubst。

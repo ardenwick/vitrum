@@ -14,7 +14,7 @@ ${repr_install_ca}
 ${repr_install_git_wrapper}
 
 # ==============================
-# Client setup logic
+# Client integrate logic
 # ==============================
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -33,5 +33,5 @@ update_etc_hosts "$VITRUM_SERVER" "$domains"
 log_info "Installing git wrapper"
 install_git_wrapper "/usr/local/share/vitrum/bin" "$VITRUM_GIT_WRAPPER"
 
-log_notify "Vitrum client setup complete (server: $VITRUM_SERVER)"
+log_notify "Vitrum client integration complete (server: $VITRUM_SERVER)"
 log_info "Start a new shell for the git wrapper to take effect"

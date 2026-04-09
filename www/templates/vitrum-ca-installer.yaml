@@ -1,4 +1,4 @@
-# Creating daemonset instead of doing SSH to each host and reuse /setup endpoint,
+# Creating daemonset instead of doing SSH to each host and reuse /integrate endpoint,
 # because SSH may not be available with option '-oPasswordAuthentication=no'
 apiVersion: apps/v1
 kind: DaemonSet

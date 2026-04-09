@@ -73,7 +73,7 @@ check "Shared SAN fallback cert exists" test -f "$BASE/certs/server.crt"
 # --- HTTP/HTTPS connectivity ---
 log_notify "Checking connectivity"
 check "HTTP port 80 responds" 'curl -so /dev/null -w "%{http_code}" http://localhost/ | grep -qE "^[2-4]"'
-check "/setup endpoint serves script" 'curl -sf http://localhost/setup | grep -q "#!/bin/bash"'
+check "/integrate endpoint serves script" 'curl -sf http://localhost/integrate | grep -q "#!/bin/bash"'
 
 # Test TLS with SNI for a known domain
 for domain in github.com registry.npmjs.org; do

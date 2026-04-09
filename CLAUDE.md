@@ -29,17 +29,17 @@ vitrum/
     ├── setup_www.sh         # Thin orchestrator: sources siblings, runs setup pipeline
     ├── certs.sh             # CA + per-domain cert generation + shared SAN fallback
     ├── nginx.sh             # Nginx config generation: proxy map, per-domain SNI server blocks
-    ├── client.sh            # Client bootstrap script generation (served at /setup)
-    ├── k8s.sh               # K8s setup script generation (served at /setup_k8s)
+    ├── client.sh            # Client script generation (served at /integrate, /segregate)
+    ├── k8s.sh               # K8s script generation (served at /integrate_k8s, /segregate_k8s)
     ├── verify_certs.sh      # Per-domain cert validation (CA chain, SAN, keyUsage)
     ├── download_www.sh      # Downloads files from URLs into local static cache
     ├── nexus-proxied-urls.txt  # ~400 NEXUS_URL ORIGINAL_URL mappings
     ├── domains.txt          # Domains served purely from local static files
     └── templates/
-        ├── setup_client.sh.tpl       # Client bootstrap template
-        ├── setup_k8s.sh.tpl          # K8s cluster setup template (DNS + optional pod CA injection)
-        ├── uninstall_client.sh.tpl   # Client uninstall template
-        └── uninstall_k8s.sh.tpl      # K8s cluster uninstall template
+        ├── integrate_client.sh.tpl     # Client integrate template
+        ├── integrate_k8s.sh.tpl        # K8s cluster integrate template (DNS + optional pod CA injection)
+        ├── segregate_client.sh.tpl       # Client segregate template
+        └── segregate_k8s.sh.tpl          # K8s cluster segregate template
 ```
 
 ## Setup Commands
@@ -59,19 +59,19 @@ vitrum/
 ./www/download_www.sh -l urls.txt
 ./www/download_www.sh https://example.com/file.tar.gz
 
-# Client bootstrap (run on client machines)
-curl -sS http://<server-ip>/setup | bash
+# Client integrate (run on client machines)
+curl -sS http://<server-ip>/integrate | bash
 
-# Client uninstall
-curl -sS http://<server-ip>/uninstall | bash
+# Client segregate
+curl -sS http://<server-ip>/segregate | bash
 
-# Kubernetes cluster setup (run on machine with kubectl + cluster-admin)
-curl -sS http://<server-ip>/setup_k8s | bash                      # DNS + node CA only
-curl -sS http://<server-ip>/setup_k8s | INJECT_MODE=all     bash  # Auto-inject CA into all pods
-curl -sS http://<server-ip>/setup_k8s | INJECT_MODE=labeled bash  # Only pods with label vitrum.io/inject-ca=true
+# Kubernetes cluster integrate (run on machine with kubectl + cluster-admin)
+curl -sS http://<server-ip>/integrate_k8s | bash                      # DNS + node CA only
+curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=all     bash  # Auto-inject CA into all pods
+curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=labeled bash  # Only pods with label vitrum.io/inject-ca=true
 
-# Kubernetes cluster uninstall
-curl -sS http://<server-ip>/uninstall_k8s | bash
+# Kubernetes cluster segregate
+curl -sS http://<server-ip>/segregate_k8s | bash
 ```
 
 All setup requires root access.
@@ -82,11 +82,11 @@ All setup requires root access.
 - **Per-domain certs**: `/data/vitrum/certs/domains/<domain>/server.{key,crt}` (one per domain, parallel generation via xargs)
 - **Shared SAN fallback cert**: `/data/vitrum/certs/server.{key,crt}` (wildcard-collapsed SANs for the default server block)
 - **Nginx**: per-domain server blocks with SNI + default fallback, deployed as Docker container (`internal-nginx-www`) on ports 80/443
-- **Client endpoint**: `GET /setup` serves a self-contained bootstrap script with baked-in CA, hosts entries, and git wrapper
+- **Client endpoint**: `GET /integrate` serves a self-contained bootstrap script with baked-in CA, hosts entries, and git wrapper
 - The git wrapper removes itself from PATH before calling real `git` to avoid infinite recursion
 - Internal mirror endpoints: `mirrors.sangfor.org` and `mirrors.sangfor.com`
 
-## Kubernetes Setup (`/setup_k8s`)
+## Kubernetes Integrate (`/integrate_k8s`)
 
 The k8s setup script configures clusters via kubectl:
 

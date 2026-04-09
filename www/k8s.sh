@@ -1,17 +1,17 @@
 #!/bin/bash
-# Kubernetes cluster setup script generation
+# Kubernetes cluster integrate/segregate script generation
 
-function generate_k8s_script()
+function generate_integrate_k8s_script()
 {
     if ! declare -p wwwdir >/dev/null 2>&1; then
         log_error "Source misc.sh first."
         return 1
     fi
     local domains="$1"
-    log_notify "Generating k8s setup script"
+    log_notify "Generating k8s integrate script"
     mkdir -p "$BASE/client"
 
-    local script_file="$BASE/client/setup-k8s.sh"
+    local script_file="$BASE/client/integrate-k8s.sh"
 
     local VITRUM_SERVER="$MY_IP"
     local VITRUM_CA_CERT="$(cat "$BASE/ca/VitrumCA.pem")"
@@ -47,24 +47,24 @@ function generate_k8s_script()
         ${repr_VITRUM_WEBHOOK_NJS}
         ${repr_VITRUM_WEBHOOK_YAML}
         ${repr_VITRUM_MWC_YAML}
-    ' < "$wwwdir/templates/setup_k8s.sh.tpl" > "$script_file"
+    ' < "$wwwdir/templates/integrate_k8s.sh.tpl" > "$script_file"
 
     chmod +x "$script_file"
 
-    log_info "Generated k8s setup script at ${script_file}"
-    log_info "K8s clusters can bootstrap with: curl -sS http://${MY_IP}/setup_k8s | INJECT_MODE=labeled bash"
+    log_info "Generated k8s integrate script at ${script_file}"
+    log_info "K8s clusters can integrate with: curl -sS http://${MY_IP}/integrate_k8s | INJECT_MODE=labeled bash"
 }
 
-function generate_uninstall_k8s_script()
+function generate_segregate_k8s_script()
 {
     if ! declare -p wwwdir >/dev/null 2>&1; then
         log_error "Source misc.sh first."
         return 1
     fi
-    log_notify "Generating k8s uninstall script"
+    log_notify "Generating k8s segregate script"
     mkdir -p "$BASE/client"
 
-    local script_file="$BASE/client/uninstall-k8s.sh"
+    local script_file="$BASE/client/segregate-k8s.sh"
 
     local VITRUM_SERVER="$MY_IP"
 
@@ -77,10 +77,10 @@ function generate_uninstall_k8s_script()
         ${repr_logging}
         ${repr_VITRUM_CA_INSTALLER_YAML}
         ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA}
-    ' < "$wwwdir/templates/uninstall_k8s.sh.tpl" > "$script_file"
+    ' < "$wwwdir/templates/segregate_k8s.sh.tpl" > "$script_file"
 
     chmod +x "$script_file"
 
-    log_info "Generated k8s uninstall script at ${script_file}"
-    log_info "K8s clusters can uninstall with: curl -sS http://${MY_IP}/uninstall_k8s | bash"
+    log_info "Generated k8s segregate script at ${script_file}"
+    log_info "K8s clusters can segregate with: curl -sS http://${MY_IP}/segregate_k8s | bash"
 }

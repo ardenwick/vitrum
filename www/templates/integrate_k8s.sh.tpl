@@ -29,7 +29,7 @@ if ! command -v kubectl &>/dev/null; then
 fi
 
 # ==============================
-# Kubernetes cluster setup
+# Kubernetes cluster integrate
 # ==============================
 
 if [ -n "$INJECT_MODE" ]; then
@@ -147,7 +147,7 @@ if [ -n "$INJECT_MODE" ]; then
     kubectl -n vitrum-system rollout status deployment/vitrum-webhook --timeout=5m
 fi
 
-log_notify "Vitrum k8s setup complete (server: $VITRUM_SERVER)"
+log_notify "Vitrum k8s integration complete (server: $VITRUM_SERVER)"
 log_info "
 
     DNS hijacking active via CoreDNS$([ -n "$INJECT_MODE" ] && echo "

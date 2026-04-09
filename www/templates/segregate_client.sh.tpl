@@ -6,7 +6,7 @@ ${repr_logging}
 ${repr_VITRUM_SERVER}
 
 # ==============================
-# Client uninstall logic
+# Client segregate logic
 # ==============================
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -14,7 +14,7 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-log_notify "Uninstalling Vitrum client configuration"
+log_notify "Segregating Vitrum client configuration"
 
 # --- 1. Remove CA certificate from trust store ---
 log_info "Removing VitrumCA from system trust store"
@@ -38,7 +38,7 @@ log_info "Restoring /etc/hosts"
 start_marker="### VITRUM_MIRRORED_DOMAINS BEGIN"
 end_marker="### VITRUM_MIRRORED_DOMAINS END"
 
-tmp_hosts="/tmp/vitrum_hosts_uninstall.$$"
+tmp_hosts="/tmp/vitrum_hosts_segregate.$$"
 cp /etc/hosts "$tmp_hosts"
 sed -i "/$start_marker/,/$end_marker/d" "$tmp_hosts"
 command mv "$tmp_hosts" /etc/hosts
@@ -57,5 +57,5 @@ for bashrc in /etc/bash.bashrc /etc/bashrc; do
     fi
 done
 
-log_notify "Vitrum client uninstall complete"
+log_notify "Vitrum client segregation complete"
 log_info "Start a new shell for changes to take effect"

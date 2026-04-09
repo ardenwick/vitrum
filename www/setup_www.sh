@@ -68,12 +68,12 @@ source "$mydir/nginx.sh"
 generate_nginx_config "$domains" "$nexus_proxied_url_pairs"
 
 source "$mydir/client.sh"
-generate_client_script "$domains"
-generate_uninstall_client_script
+generate_integrate_client_script "$domains"
+generate_segregate_client_script
 
 source "$mydir/k8s.sh"
-generate_k8s_script "$domains"
-generate_uninstall_k8s_script
+generate_integrate_k8s_script "$domains"
+generate_segregate_k8s_script
 
 deploy_nginx_container "$nexus_proxied_url_pairs"
 

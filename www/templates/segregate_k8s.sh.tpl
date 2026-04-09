@@ -7,7 +7,7 @@ ${repr_VITRUM_CA_INSTALLER_YAML}
 ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA}
 
 # ==============================
-# Kubernetes cluster uninstall
+# Kubernetes cluster segregate
 # ==============================
 
 if ! command -v kubectl &>/dev/null; then
@@ -15,7 +15,7 @@ if ! command -v kubectl &>/dev/null; then
     exit 1
 fi
 
-log_notify "Uninstalling Vitrum k8s components from cluster"
+log_notify "Segregating Vitrum k8s components from cluster"
 
 # --- 1. Delete MutatingWebhookConfiguration ---
 log_info "Deleting MutatingWebhookConfiguration"
@@ -39,18 +39,18 @@ log_info "Deleting cluster-scoped RBAC"
 kubectl delete --ignore-not-found=true clusterrolebinding vitrum-webhook-configmap-creator
 kubectl delete --ignore-not-found=true clusterrole vitrum-configmap-creator
 
-# --- 5. Deploy DaemonSet to uninstall CA from all nodes ---
+# --- 5. Deploy DaemonSet to remove CA from all nodes ---
 log_info "Deploying vitrum-ca-uninstaller DaemonSet to remove CA from nodes"
-# Recreate namespace temporarily for uninstall DaemonSet
+# Recreate namespace temporarily for segregate DaemonSet
 kubectl create namespace vitrum-system --dry-run=client -o yaml | kubectl apply -f -
 # Create vitrum-ca ConfigMap (needed for volume mount, though we don't use its content)
 kubectl -n vitrum-system create configmap vitrum-ca \
     --from-literal=VitrumCA.pem="placeholder" \
     --dry-run=client -o yaml | kubectl apply -f -
-# Substitute uninstall script and deploy
+# Substitute segregate script and deploy
 VITRUM_CA_INSTALLER_YAML="${VITRUM_CA_INSTALLER_YAML//VITRUM_CA_INSTALLER_YAML_SCRIPT_PLACEHOLDER/$VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA}"
 echo "$VITRUM_CA_INSTALLER_YAML" | kubectl apply -f -
-log_info "Waiting for CA uninstallation on all nodes..."
+log_info "Waiting for CA removal on all nodes..."
 kubectl -n vitrum-system rollout status daemonset/vitrum-ca-installer --timeout=5m
 log_info "Deleting namespace vitrum-system"
 kubectl delete --ignore-not-found=true ns vitrum-system
@@ -84,4 +84,4 @@ log_info "Restarting CoreDNS to apply changes"
 kubectl -n kube-system rollout restart deployment/coredns
 kubectl -n kube-system rollout status deployment/coredns --timeout=5m
 
-log_notify "Vitrum k8s uninstall complete"
+log_notify "Vitrum k8s segregation complete"
