@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vitrum-webhook
+  namespace: vitrum-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vitrum-configmap-creator
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create", "get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vitrum-webhook-configmap-creator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vitrum-configmap-creator
+subjects:
+  - kind: ServiceAccount
+    name: vitrum-webhook
+    namespace: vitrum-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vitrum-webhook
+  namespace: vitrum-system
+  labels:
+    app: vitrum-webhook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vitrum-webhook
+  template:
+    metadata:
+      labels:
+        app: vitrum-webhook
+    spec:
+      serviceAccountName: vitrum-webhook
+      containers:
+        - name: nginx
+          image: nginx:latest
+          ports:
+            - containerPort: 8443
+          command: ["nginx", "-c", "/etc/nginx/custom/nginx.conf", "-g", "daemon off;"]
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/nginx/certs
+              readOnly: true
+            - name: njs
+              mountPath: /etc/nginx/njs
+              readOnly: true
+            - name: conf
+              mountPath: /etc/nginx/custom
+              readOnly: true
+            - name: vitrum-ca
+              mountPath: /etc/vitrum/ca
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8443
+              scheme: HTTPS
+            initialDelaySeconds: 5
+      volumes:
+        - name: tls
+          secret:
+            secretName: vitrum-webhook-tls
+        - name: njs
+          configMap:
+            name: vitrum-webhook-njs
+        - name: conf
+          configMap:
+            name: vitrum-webhook-nginx
+        - name: vitrum-ca
+          configMap:
+            name: vitrum-ca
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vitrum-webhook
+  namespace: vitrum-system
+spec:
+  selector:
+    app: vitrum-webhook
+  ports:
+    - port: 443
+      targetPort: 8443

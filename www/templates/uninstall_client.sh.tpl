@@ -20,34 +20,32 @@ log_notify "Uninstalling Vitrum client configuration"
 log_info "Removing VitrumCA from system trust store"
 if [ -f /usr/local/share/ca-certificates/VitrumCA.crt ]; then
     rm -f /usr/local/share/ca-certificates/VitrumCA.crt
-    update-ca-certificates 2>/dev/null || true
+    update-ca-certificates
 elif [ -f /etc/pki/ca-trust/source/anchors/VitrumCA.pem ]; then
     rm -f /etc/pki/ca-trust/source/anchors/VitrumCA.pem
-    update-ca-trust 2>/dev/null || true
+    update-ca-trust
 elif [ -f /etc/pki/trust/anchors/VitrumCA.pem ]; then
     rm -f /etc/pki/trust/anchors/VitrumCA.pem
-    update-ca-certificates 2>/dev/null || true
+    update-ca-certificates
 else
     log_warn "VitrumCA not found in standard locations"
 fi
 # Clean up any dangling symlinks in common cert directories
-rm -f /etc/ssl/certs/VitrumCA.pem 2>/dev/null || true
+rm -f /etc/ssl/certs/VitrumCA.pem
 
 # --- 2. Remove Vitrum entries from /etc/hosts ---
 log_info "Restoring /etc/hosts"
-start_marker="### SELF_MIRRORED_DOMAINS BEGIN"
-end_marker="### SELF_MIRRORED_DOMAINS END"
+start_marker="### VITRUM_MIRRORED_DOMAINS BEGIN"
+end_marker="### VITRUM_MIRRORED_DOMAINS END"
 
 tmp_hosts="/tmp/vitrum_hosts_uninstall.$$"
 cp /etc/hosts "$tmp_hosts"
 sed -i "/$start_marker/,/$end_marker/d" "$tmp_hosts"
-mv "$tmp_hosts" /etc/hosts
+command mv "$tmp_hosts" /etc/hosts
 
 # --- 3. Remove git wrapper ---
 log_info "Removing git wrapper"
-rm -f /usr/local/share/vitrum/bin/git 2>/dev/null || true
-rmdir /usr/local/share/vitrum/bin 2>/dev/null || true
-rmdir /usr/local/share/vitrum 2>/dev/null || true
+rm -rf /usr/local/share/vitrum
 
 # --- 4. Remove PATH modifications ---
 log_info "Removing PATH modifications"

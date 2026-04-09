@@ -1,0 +1,55 @@
+# Creating daemonset instead of doing SSH to each host and reuse /setup endpoint,
+# because SSH may not be available with option '-oPasswordAuthentication=no'
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: vitrum-ca-installer
+  namespace: vitrum-system
+  labels:
+    app: vitrum-ca-installer
+spec:
+  selector:
+    matchLabels:
+      app: vitrum-ca-installer
+  template:
+    metadata:
+      labels:
+        app: vitrum-ca-installer
+    spec:
+      hostPID: true
+      tolerations:
+        - operator: Exists
+      initContainers:
+        - name: install-ca
+          image: busybox:latest
+          securityContext:
+            privileged: true
+          command:
+            - sh
+            - -exc
+            - |
+              VITRUM_CA_INSTALLER_YAML_SCRIPT_PLACEHOLDER
+          volumeMounts:
+            - name: vitrum-ca
+              mountPath: /vitrum-ca
+              readOnly: true
+            - name: host-etc
+              mountPath: /host-etc
+            - name: host-usr
+              mountPath: /host-usr
+      containers:
+        - name: sleep
+          image: busybox:latest
+          command: [ 'sleep', 'infinity' ]
+      volumes:
+        - name: vitrum-ca
+          configMap:
+            name: vitrum-ca
+        - name: host-etc
+          hostPath:
+            path: /etc
+            type: Directory
+        - name: host-usr
+          hostPath:
+            path: /usr
+            type: Directory

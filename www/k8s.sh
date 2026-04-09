@@ -3,6 +3,10 @@
 
 function generate_k8s_script()
 {
+    if ! declare -p wwwdir >/dev/null 2>&1; then
+        log_error "Source misc.sh first."
+        return 1
+    fi
     local domains="$1"
     log_notify "Generating k8s setup script"
     mkdir -p "$BASE/client"
@@ -11,7 +15,7 @@ function generate_k8s_script()
 
     local VITRUM_SERVER="$MY_IP"
     local VITRUM_CA_CERT="$(cat "$BASE/ca/VitrumCA.pem")"
-    local VITRUM_HOSTS_ENTRIES="$(generate_ip_host_pairs "$domains")"
+    local VITRUM_HOSTS_ENTRIES="$(generate_ip_host_pairs $VITRUM_SERVER "$domains")"
 
     # Generate a TLS cert for the webhook service (signed by VitrumCA)
     sign_cert "$BASE/ca/VitrumCA.pem" "$BASE/ca/VitrumCA.key" \
@@ -22,18 +26,27 @@ function generate_k8s_script()
     local VITRUM_WEBHOOK_CERT_B64="$(base64 -w0 "$BASE/certs/webhook/server.crt")"
     local VITRUM_WEBHOOK_KEY_B64="$(base64 -w0 "$BASE/certs/webhook/server.key")"
 
+    # Load template variables from yaml-vars.sh
+    source "$wwwdir/templates/vars.sh"
+
     declare -x repr_VITRUM_SERVER="$(declare -p VITRUM_SERVER)"
     declare -x repr_VITRUM_CA_CERT="$(declare -p VITRUM_CA_CERT)"
     declare -x repr_VITRUM_HOSTS_ENTRIES="$(declare -p VITRUM_HOSTS_ENTRIES)"
     declare -x repr_VITRUM_WEBHOOK_CERT_B64="$(declare -p VITRUM_WEBHOOK_CERT_B64)"
     declare -x repr_VITRUM_WEBHOOK_KEY_B64="$(declare -p VITRUM_WEBHOOK_KEY_B64)"
-    declare -x repr_logging="$(tail -n +2 "$wwwdir/logging.sh")"
 
     envsubst '
         ${repr_VITRUM_SERVER} ${repr_VITRUM_CA_CERT}
         ${repr_VITRUM_HOSTS_ENTRIES}
         ${repr_VITRUM_WEBHOOK_CERT_B64} ${repr_VITRUM_WEBHOOK_KEY_B64}
         ${repr_logging}
+        ${repr_VITRUM_CA_INSTALLER_YAML}
+        ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_INSTALL_CA}
+        ${repr_VITRUM_COREDNS_PATCH}
+        ${repr_VITRUM_WEBHOOK_NGINX_CONF}
+        ${repr_VITRUM_WEBHOOK_NJS}
+        ${repr_VITRUM_WEBHOOK_YAML}
+        ${repr_VITRUM_MWC_YAML}
     ' < "$wwwdir/templates/setup_k8s.sh.tpl" > "$script_file"
 
     chmod +x "$script_file"
@@ -44,6 +57,10 @@ function generate_k8s_script()
 
 function generate_uninstall_k8s_script()
 {
+    if ! declare -p wwwdir >/dev/null 2>&1; then
+        log_error "Source misc.sh first."
+        return 1
+    fi
     log_notify "Generating k8s uninstall script"
     mkdir -p "$BASE/client"
 
@@ -51,21 +68,15 @@ function generate_uninstall_k8s_script()
 
     local VITRUM_SERVER="$MY_IP"
 
-    # Extract DaemonSet YAML and scripts from setup template
-    local ds_yaml ds_uninstall_script
-    ds_yaml=$(sed -n "/^VITRUM_DAEMONSET_YAML='/,/^'$/p" "$wwwdir/templates/setup_k8s.sh.tpl" | head -n -1)
-    ds_uninstall_script=$(sed -n "/^VITRUM_DAEMONSET_YAML_SCRIPT_UNINSTALL_CA='/,/^'$/p" "$wwwdir/templates/setup_k8s.sh.tpl" | head -n -1)
+    source "$wwwdir/templates/vars.sh"
 
     declare -x repr_VITRUM_SERVER="$(declare -p VITRUM_SERVER)"
-    declare -x repr_logging="$(tail -n +2 "$wwwdir/logging.sh")"
-    declare -x repr_VITRUM_DAEMONSET_YAML="$ds_yaml"
-    declare -x repr_VITRUM_DAEMONSET_YAML_SCRIPT_UNINSTALL_CA="$ds_uninstall_script"
 
     envsubst '
         ${repr_VITRUM_SERVER}
         ${repr_logging}
-        ${repr_VITRUM_DAEMONSET_YAML}
-        ${repr_VITRUM_DAEMONSET_YAML_SCRIPT_UNINSTALL_CA}
+        ${repr_VITRUM_CA_INSTALLER_YAML}
+        ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA}
     ' < "$wwwdir/templates/uninstall_k8s.sh.tpl" > "$script_file"
 
     chmod +x "$script_file"

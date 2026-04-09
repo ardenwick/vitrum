@@ -1,7 +1,7 @@
 #!/bin/bash
 # Common utilities shared by all www/ scripts
 
-declare -x BASE="${BASE:-/data/www}"
+declare -x BASE="${BASE:-/data/vitrum}"
 declare -x DOMAINS_FILE="domains.txt"
 declare -x MY_IP=$(ip route get 8 | grep -Po '(?<=src )[^ ]+')
 
@@ -30,19 +30,19 @@ function load_domains()
 
 function generate_ip_host_pairs()
 {
-    local domain_list=$1
-    for domain in $domain_list; do
+    local ip=$1 domains=$2
+    for domain in $domains; do
         [[ -z "$domain" || "$domain" =~ ^# ]] && continue
-        echo "$MY_IP ${domain%%:*}"
+        echo "$ip ${domain%%:*}"
     done
 }
 
 # Update /etc/hosts with DNS entries for ALL proxied domains
 function update_etc_hosts() {
-    local domains="$1"
+    local ip=$1 domains=$2
     local tmp_file="/tmp/hosts.$$"
-    local start_marker="### SELF_MIRRORED_DOMAINS BEGIN"
-    local end_marker="### SELF_MIRRORED_DOMAINS END"
+    local start_marker="### VITRUM_MIRRORED_DOMAINS BEGIN"
+    local end_marker="### VITRUM_MIRRORED_DOMAINS END"
 
     ETC_HOSTS=${ETC_HOSTS:-"/etc/hosts"}
 
@@ -50,7 +50,7 @@ function update_etc_hosts() {
     sed -i "/$start_marker/,/$end_marker/d" "$tmp_file"
 
     echo "$start_marker" >> "$tmp_file"
-    generate_ip_host_pairs "$domains" >> "$tmp_file"
+    generate_ip_host_pairs "$ip" "$domains" >> "$tmp_file"
     echo "$end_marker" >> "$tmp_file"
 
     command mv "$tmp_file" "$ETC_HOSTS"
@@ -88,5 +88,5 @@ function install_git_wrapper()
     fi
 }
 
-declare -gx repr_logging=$(cat "$wwwdir/logging.sh")
+declare -gx repr_logging=$(tail -n +2 "$wwwdir/logging.sh")
 declare -gx repr_misc=$(declare -f setup_stacktrace_trap generate_ip_host_pairs update_etc_hosts install_git_wrapper)

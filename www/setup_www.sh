@@ -57,7 +57,7 @@ function deploy_nginx_container() {
 
 
 # --- Main ---
-update_etc_hosts "$domains"
+update_etc_hosts $MY_IP "$domains"
 
 source "$mydir/certs.sh"
 generate_all_certs "$domains"

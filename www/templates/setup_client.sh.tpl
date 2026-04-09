@@ -9,7 +9,7 @@ ${repr_VITRUM_GIT_WRAPPER}
 
 ${repr_domains}
 
-${repr_update_etc_hosts}
+${repr_misc}
 ${repr_install_ca}
 ${repr_install_git_wrapper}
 
@@ -28,7 +28,7 @@ log_info "Installing VitrumCA into system trust store"
 install_ca "$VITRUM_CA_CERT"
 
 log_info "Updating /etc/hosts"
-update_etc_hosts "$domains"
+update_etc_hosts "$VITRUM_SERVER" "$domains"
 
 log_info "Installing git wrapper"
 install_git_wrapper "/usr/local/share/vitrum/bin" "$VITRUM_GIT_WRAPPER"
