@@ -36,8 +36,10 @@ vitrum/
     ├── nexus-proxied-urls.txt  # ~400 NEXUS_URL ORIGINAL_URL mappings
     ├── domains.txt          # Domains served purely from local static files
     └── templates/
-        ├── setup_client.sh.tpl   # Client bootstrap template
-        └── setup_k8s.sh.tpl      # K8s cluster setup template (DNS + optional pod CA injection)
+        ├── setup_client.sh.tpl       # Client bootstrap template
+        ├── setup_k8s.sh.tpl          # K8s cluster setup template (DNS + optional pod CA injection)
+        ├── uninstall_client.sh.tpl   # Client uninstall template
+        └── uninstall_k8s.sh.tpl      # K8s cluster uninstall template
 ```
 
 ## Setup Commands
@@ -60,9 +62,12 @@ vitrum/
 # Client bootstrap (run on client machines)
 curl -sS http://<server-ip>/setup | bash
 
+# Client uninstall
+curl -sS http://<server-ip>/uninstall | bash
+
 # Kubernetes cluster setup (run on machine with kubectl + cluster-admin)
-curl -sS http://<server-ip>/setup_k8s | bash                    # DNS + node CA only
-curl -sS http://<server-ip>/setup_k8s | INJECT_MODE=all bash     # Auto-inject CA into all pods
+curl -sS http://<server-ip>/setup_k8s | bash                      # DNS + node CA only
+curl -sS http://<server-ip>/setup_k8s | INJECT_MODE=all     bash  # Auto-inject CA into all pods
 curl -sS http://<server-ip>/setup_k8s | INJECT_MODE=labeled bash  # Only pods with label vitrum.io/inject-ca=true
 
 # Kubernetes cluster uninstall

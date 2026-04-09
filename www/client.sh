@@ -32,3 +32,26 @@ function generate_client_script()
     log_info "Generated client setup script at ${script_file}"
     log_info "Clients can bootstrap with: curl -sS http://${MY_IP}/setup | bash"
 }
+
+function generate_uninstall_client_script()
+{
+    log_notify "Generating client uninstall script"
+    mkdir -p "$BASE/client"
+
+    local script_file="$BASE/client/uninstall-client.sh"
+
+    local VITRUM_SERVER="$MY_IP"
+
+    declare -x repr_VITRUM_SERVER="$(declare -p VITRUM_SERVER)"
+    declare -x repr_logging="$(tail -n +2 "$wwwdir/logging.sh")"
+
+    envsubst '
+        ${repr_VITRUM_SERVER}
+        ${repr_logging}
+    ' < "$wwwdir/templates/uninstall_client.sh.tpl" > "$script_file"
+
+    chmod +x "$script_file"
+
+    log_info "Generated client uninstall script at ${script_file}"
+    log_info "Clients can uninstall with: curl -sS http://${MY_IP}/uninstall | bash"
+}

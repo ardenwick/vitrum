@@ -9,24 +9,6 @@ setup_stacktrace_trap
 nexus_proxied_url_pairs=$(cat "$mydir/nexus-proxied-urls.txt")
 domains=$(load_domains)
 
-# Update /etc/hosts with DNS entries for ALL proxied domains
-function update_etc_hosts() {
-    local domains="$1"
-    local tmp_file="/tmp/hosts.$$"
-    local start_marker="### SELF_MIRRORED_DOMAINS BEGIN"
-    local end_marker="### SELF_MIRRORED_DOMAINS END"
-
-    cp "/etc/hosts" "$tmp_file"
-    sed -i "/$start_marker/,/$end_marker/d" "$tmp_file"
-
-    echo "$start_marker" >> "$tmp_file"
-    generate_ip_host_pairs "$domains" >> "$tmp_file"
-    echo "$end_marker" >> "$tmp_file"
-
-    command mv "$tmp_file" /etc/hosts
-    log_info "Updated /etc/hosts with $(echo $domains | wc -w) domain entries"
-}
-
 # Deploy Nginx Docker container
 function deploy_nginx_container() {
     local nexus_proxied_url_pairs="$1"
@@ -87,9 +69,11 @@ generate_nginx_config "$domains" "$nexus_proxied_url_pairs"
 
 source "$mydir/client.sh"
 generate_client_script "$domains"
+generate_uninstall_client_script
 
 source "$mydir/k8s.sh"
 generate_k8s_script "$domains"
+generate_uninstall_k8s_script
 
 deploy_nginx_container "$nexus_proxied_url_pairs"
 

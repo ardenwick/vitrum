@@ -159,21 +159,7 @@ spec:
             - sh
             - -exc
             - |
-              # Copy CA to both trust store locations (Debian + RHEL)
-              cp /vitrum-ca/VitrumCA.pem /host-ca-anchors-pki/VitrumCA.pem
-              cp /vitrum-ca/VitrumCA.pem /host-ca-anchors-usr/VitrumCA.crt
-
-              # Run the appropriate trust store update on the host via nsenter
-              nsenter --target 1 --mount -- sh -exc "
-                if command -v update-ca-trust >/dev/null 2>&1; then
-                  update-ca-trust
-                elif command -v update-ca-certificates >/dev/null 2>&1; then
-                  update-ca-certificates
-                else
-                  echo \"ERROR: no CA trust update tool found on host\" >&2
-                  exit 1
-                fi
-              "
+              VITRUM_DAEMONSET_YAML_SCRIPT_PLACEHOLDER
           volumeMounts:
             - name: vitrum-ca
               mountPath: /vitrum-ca
@@ -197,7 +183,41 @@ spec:
         - name: host-ca-anchors-usr
           hostPath:
             path: /usr/local/share/ca-certificates
-            type: DirectoryOrCreate'
+            type: DirectoryOrCreate
+'
+
+VITRUM_DAEMONSET_YAML_SCRIPT_INSTALL_CA='
+              # Copy CA to both trust store locations (Debian + RHEL)
+              cp /vitrum-ca/VitrumCA.pem /host-ca-anchors-pki/VitrumCA.pem
+              cp /vitrum-ca/VitrumCA.pem /host-ca-anchors-usr/VitrumCA.crt
+              # Run the appropriate trust store update on the host via nsenter
+              nsenter --target 1 --mount -- sh -exc "
+                if command -v update-ca-trust >/dev/null 2>&1; then
+                  update-ca-trust
+                elif command -v update-ca-certificates >/dev/null 2>&1; then
+                  update-ca-certificates
+                else
+                  echo \"ERROR: no CA trust update tool found on host\" >&2
+                  exit 1
+                fi
+              "
+'
+
+VITRUM_DAEMONSET_YAML_SCRIPT_UNINSTALL_CA='
+              # Remove CA from both trust store locations (Debian + RHEL)
+              rm -f /host-ca-anchors-pki/VitrumCA.pem
+              rm -f /host-ca-anchors-usr/VitrumCA.crt
+              # Run the appropriate trust store update on the host via nsenter
+              nsenter --target 1 --mount -- sh -exc "
+                if command -v update-ca-trust >/dev/null 2>&1; then
+                  update-ca-trust
+                elif command -v update-ca-certificates >/dev/null 2>&1; then
+                  update-ca-certificates
+                else
+                  echo \"WARNING: no CA trust update tool found on host\" >&2
+                fi
+              "
+'
 
 VITRUM_WEBHOOK_NGINX_CONF='load_module modules/ngx_http_js_module.so;
 
@@ -438,6 +458,7 @@ kubectl -n kube-system rollout status deployment/coredns --timeout=5m
 
 # --- 7. DaemonSet: CA installer on nodes ---
 log_info "Deploying vitrum-ca-installer DaemonSet"
+VITRUM_DAEMONSET_YAML="${VITRUM_DAEMONSET_YAML//VITRUM_DAEMONSET_YAML_SCRIPT_PLACEHOLDER/$VITRUM_DAEMONSET_YAML_SCRIPT_INSTALL_CA}"
 echo "$VITRUM_DAEMONSET_YAML" | kubectl apply -f -
 
 log_info "Waiting for CA installation on all nodes..."

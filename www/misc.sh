@@ -36,6 +36,27 @@ function generate_ip_host_pairs()
         echo "$MY_IP ${domain%%:*}"
     done
 }
+
+# Update /etc/hosts with DNS entries for ALL proxied domains
+function update_etc_hosts() {
+    local domains="$1"
+    local tmp_file="/tmp/hosts.$$"
+    local start_marker="### SELF_MIRRORED_DOMAINS BEGIN"
+    local end_marker="### SELF_MIRRORED_DOMAINS END"
+
+    ETC_HOSTS=${ETC_HOSTS:-"/etc/hosts"}
+
+    cp "$ETC_HOSTS" "$tmp_file"
+    sed -i "/$start_marker/,/$end_marker/d" "$tmp_file"
+
+    echo "$start_marker" >> "$tmp_file"
+    generate_ip_host_pairs "$domains" >> "$tmp_file"
+    echo "$end_marker" >> "$tmp_file"
+
+    command mv "$tmp_file" "$ETC_HOSTS"
+    log_info "Updated $ETC_HOSTS with $(echo $domains | wc -w) domain entries"
+}
+
 # Install a git wrapper into PATH for all shell types.
 # Usage: install_git_wrapper <bin_dir> [wrapper_content]
 #   bin_dir         — directory containing the git wrapper (must already exist or be created)
@@ -66,3 +87,6 @@ function install_git_wrapper()
         echo "$profile_line" >> "$bashrc"
     fi
 }
+
+declare -gx repr_logging=$(cat "$wwwdir/logging.sh")
+declare -gx repr_misc=$(declare -f setup_stacktrace_trap generate_ip_host_pairs update_etc_hosts install_git_wrapper)

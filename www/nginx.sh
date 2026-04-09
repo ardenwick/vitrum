@@ -137,8 +137,18 @@ location = /setup {
     default_type text/plain;
 }
 
+location = /uninstall {
+    alias ${BASE}/client/uninstall-client.sh;
+    default_type text/plain;
+}
+
 location = /setup_k8s {
     alias ${BASE}/client/setup-k8s.sh;
+    default_type text/plain;
+}
+
+location = /uninstall_k8s {
+    alias ${BASE}/client/uninstall-k8s.sh;
     default_type text/plain;
 }
 
