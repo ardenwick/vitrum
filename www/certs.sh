@@ -138,6 +138,37 @@ function generate_domain_cert()
 }
 declare -fx generate_domain_cert
 
+# Generate a self-signed CA certificate (VitrumCA) with 100-year validity.
+# Backdates notBefore by 1 day to tolerate clock skew across machines.
+# Usage: init_ca_cert <ca_dir>
+function init_ca_cert()
+{
+    local ca_dir="$1" name="$2"
+    local ca_key="$ca_dir/VitrumCA.key"
+    local ca_csr="$ca_dir/VitrumCA.csr"
+    local ca_pem="$ca_dir/VitrumCA.pem"
+    local ca_subj="/C=CN/ST=Guangdong/L=Shenzhen/O=Sangfor/OU=Vitrum/CN=Vitrum Root CA"
+
+    openssl genrsa -out "$ca_key" 2048
+    openssl req -new -key "$ca_key" -out "$ca_csr" -subj "$ca_subj"
+
+    init_ca_database "$ca_dir" "$ca_pem" "$ca_key" 36500
+    cat >> "$ca_dir/ca.conf" <<'V3_CA_EOF'
+
+[v3_ca]
+basicConstraints = critical, CA:TRUE
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+V3_CA_EOF
+
+    openssl ca -batch -selfsign -notext \
+        -config "$ca_dir/ca.conf" \
+        -in "$ca_csr" -out "$ca_pem" \
+        -extensions v3_ca -create_serial \
+        -startdate "$(date -u -d '1 day ago' +'%y%m%d%H%M%SZ')"
+}
+
 function generate_all_certs()
 {
     local domains=$1
@@ -145,15 +176,13 @@ function generate_all_certs()
     local certs_dir="$BASE/certs"
 
     log_notify "Generating SSL certificates"
-    mkdir -p "$ca_dir"
-    rm -rf "$certs_dir" && mkdir -p "$certs_dir"
 
     if [ ! -f "$ca_dir/VitrumCA.key" ]; then
+        rm -rf "$ca_dir" && mkdir -p "$ca_dir"
         log_info "CA certificate not found, generating a new one..."
-        openssl genrsa -out "$ca_dir/VitrumCA.key" 2048
-        openssl req -x509 -new -nodes -key "$ca_dir/VitrumCA.key" -sha256 -days 36500 -out "$ca_dir/VitrumCA.pem" \
-            -subj "/C=CN/ST=Beijing/L=Beijing/O=InternalRepo/CN=VitrumCA"
+        init_ca_cert "$ca_dir"
     fi
+    rm -rf "$certs_dir" && mkdir -p "$certs_dir"
 
     # Per-domain certs (parallel)
     log_info "Generating per-domain certificates..."
