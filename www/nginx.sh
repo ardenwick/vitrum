@@ -16,24 +16,24 @@ function build_proxy_map_entries()
 
         [[ -z "$line" || "$line" =~ ^[[:space:]]*$ || "$line" =~ ^# ]] && continue
 
-        local nexus_url=$(echo "$line" | awk '{print $1}')
-        local original_url=$(echo "$line" | awk '{print $2}')
+        local original_url=$(echo "$line" | awk '{print $1}'); # original_url="${original_url%%/}/"
+        local nexus_url=$(echo "$line" | awk '{print $2}'); # nexus_url="${nexus_url%%/}/"
         local extra_fields=$(echo "$line" | awk '{print $3}')
 
         if [[ -n "$extra_fields" ]]; then
-            log_error "nexus-proxied-urls.txt:${line_num}: too many fields (expected 2): $line"
+            log_error "build_proxy_map_entries:${line_num}: too many fields (expected 2): $line"
             ((errors++)); continue
         fi
         if [[ -z "$original_url" ]]; then
-            log_error "nexus-proxied-urls.txt:${line_num}: missing second URL: $line"
+            log_error "build_proxy_map_entries:${line_num}: missing second URL: $line"
             ((errors++)); continue
         fi
         if [[ ! "$nexus_url" =~ ^https?://[a-zA-Z0-9._-]+(:[0-9]+)?(/.*)?$ ]]; then
-            log_error "nexus-proxied-urls.txt:${line_num}: invalid nexus URL: $nexus_url"
+            log_error "build_proxy_map_entries:${line_num}: invalid nexus URL: $nexus_url"
             ((errors++)); continue
         fi
         if [[ ! "$original_url" =~ ^https?://[a-zA-Z0-9._-]+(:[0-9]+)?(/.*)?$ ]]; then
-            log_error "nexus-proxied-urls.txt:${line_num}: invalid original URL: $original_url"
+            log_error "build_proxy_map_entries:${line_num}: invalid original URL: $original_url"
             ((errors++)); continue
         fi
 
@@ -54,10 +54,10 @@ function build_proxy_map_entries()
         local path_len=${#orig_path}
         map_entries+="${path_len}|${orig_domain}|\"~^${entry_key}\" \"${entry_value}\";"$'\n'
 
-    done <<< "$nexus_proxied_url_pairs"
+    done <<< "$(load_nexus_proxied_url_pairs)"
 
     if [[ "$errors" -gt 0 ]]; then
-        log_error "nexus-proxied-urls.txt has ${errors} invalid entries. Fix them before continuing."
+        log_error "build_proxy_map_entries: found ${errors} invalid entries. Fix them before continuing."
         return 1
     fi
 
@@ -100,7 +100,7 @@ function generate_nginx_config()
     mkdir -p "$BASE/nginx_conf/"
 
     # Extra ports from original URLs
-    local extra_ports=$(echo "$nexus_proxied_url_pairs" | awk '{print $2}' \
+    local extra_ports=$(echo "$nexus_proxied_url_pairs" | awk '{print $1}' \
         | grep -oP '://[^/]+:(\d+)' | grep -oP '\d+$' \
         | sort -un | grep -vE '^(80|443)$' || true)
 

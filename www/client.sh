@@ -35,6 +35,7 @@ function generate_integrate_client_script()
 
     log_info "Generated client integrate script at ${script_file}"
     log_info "Clients can integrate with:            ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | bash"
+    log_info "  + Docker DNS:                        ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | DOCKER_DNS=true bash"
     log_info "Windows (Git Bash) can integrate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | ASSUME_ROOT=true bash"
 }
 
@@ -80,20 +81,13 @@ function generate_integrate_win_script()
         | grep commonName | sed 's/.*= //')
     declare -x VITRUM_HOSTS_ENTRIES="$(generate_ip_host_pairs "$MY_IP" "$domains")"
 
-    # Generate git.cmd wrapper from bin/git rewrite rules
-    local rewrite_args
-    rewrite_args=$(sed -n '/VITRUM_GIT_REWRITE BEGIN/,/VITRUM_GIT_REWRITE END/{ //d; p }' "$wwwdir/../bin/git" \
-        | grep -oP -- '-c url\.\S+' \
-        | sed 's/^/  /' | sed '$ ! s/$/ ^/')
-    declare -x VITRUM_GIT_CMD="@git ^
-${rewrite_args}
-  %*"
+    declare -x VITRUM_GIT_CMD="$(cat "$wwwdir/../bin/git.cmd")"
 
     envsubst '${VITRUM_SERVER} ${VITRUM_CA_CERT} ${VITRUM_CA_CN} ${VITRUM_HOSTS_ENTRIES} ${VITRUM_GIT_CMD}' \
         < "$wwwdir/templates/integrate_win.ps1.tpl" > "$script_file"
 
     log_info "Generated Windows integrate script at ${script_file}"
-    log_info "Windows (PowerShell admin):${BOLD} iex (curl http://${MY_IP}/integrate_win).Content"
+    log_info "Windows (PowerShell admin):            ${BOLD}${UNDERLINE}iex (curl http://${MY_IP}/integrate_win).Content"
 }
 
 function generate_segregate_win_script()
@@ -112,5 +106,5 @@ function generate_segregate_win_script()
         < "$wwwdir/templates/segregate_win.ps1.tpl" > "$script_file"
 
     log_info "Generated Windows segregate script at ${script_file}"
-    log_info "Windows (PowerShell admin):${BOLD} iex (curl http://${MY_IP}/segregate_win).Content"
+    log_info "Windows (PowerShell admin):            ${BOLD}${UNDERLINE}iex (curl http://${MY_IP}/segregate_win).Content"
 }

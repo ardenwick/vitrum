@@ -33,7 +33,7 @@ vitrum/
     ├── k8s.sh               # K8s script generation (served at /integrate_k8s, /segregate_k8s)
     ├── verify_certs.sh      # Per-domain cert validation (CA chain, SAN, keyUsage)
     ├── download_www.sh      # Downloads files from URLs into local static cache
-    ├── nexus-proxied-urls.txt  # ~400 NEXUS_URL ORIGINAL_URL mappings
+    ├── nexus-proxied-urls.txt  # <ORIGINAL_URL> --> <NEXUS_URL> mappings
     ├── domains.txt          # Domains served purely from local static files
     └── templates/
         ├── integrate_client.sh.tpl     # Client integrate template (Linux + Git Bash)

@@ -68,6 +68,36 @@ curl -sS http://<server-ip>/integrate | ASSUME_ROOT=true bash
 curl -sS http://<server-ip>/segregate | ASSUME_ROOT=true bash
 ```
 
+### Docker 容器信任 CA
+
+客户端执行 `/integrate` 后，VitrumCA 存放在 `/etc/vitrum/VitrumCA.pem`。可挂载到容器中使用：
+
+```bash
+docker run -v /etc/vitrum/VitrumCA.pem:/etc/vitrum/VitrumCA.pem:ro ...
+```
+
+容器内初始化 CA 信任（根据基础镜像选择）：
+
+如果镜像内 _没有_ `update-ca-certificates` / `update-ca-trust` 工具：
+```bash
+cat /etc/vitrum/VitrumCA.pem >> /etc/ssl/certs/ca-certificates.crt
+```
+
+如果镜像内 _有_ `update-ca-certificates` / `update-ca-trust` 工具：
+```bash
+# Debian/Ubuntu/Alpine
+cp /etc/vitrum/VitrumCA.pem /usr/local/share/ca-certificates/VitrumCA.crt && update-ca-certificates
+
+# RHEL/CentOS
+cp /etc/vitrum/VitrumCA.pem /etc/pki/ca-trust/source/anchors/VitrumCA.pem && update-ca-trust
+```
+
+如需 DNS 解析（使 Docker 容器透明访问 Vitrum 代理），可在执行 `/integrate` 时启用 dnsmasq：
+
+```bash
+curl -sS http://<server-ip>/integrate | DOCKER_DNS=true bash # 会重启 dockerd 服务
+```
+
 ### Kubernetes 集群接入
 
 在拥有 cluster-admin 权限的机器上执行：

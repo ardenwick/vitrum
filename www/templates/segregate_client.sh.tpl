@@ -59,5 +59,27 @@ for bashrc in /etc/bash.bashrc /etc/bashrc; do
     fi
 done
 
+# --- 5. Remove Docker DNS (if configured) ---
+if docker inspect vitrum-dnsmasq &>/dev/null 2>&1; then
+    log_info "Removing Docker DNS configuration"
+    docker rm -f vitrum-dnsmasq 2>/dev/null || true
+    rm -rf "${BASE:-/data/vitrum}/dnsmasq"
+
+    if [ -f /etc/docker/daemon.json ] && command -v jq &>/dev/null; then
+        docker_ip=$(ip -4 addr show docker0 2>/dev/null | grep -oP '(?<=inet )\S+' | cut -d/ -f1)
+        if [[ -n "$docker_ip" ]]; then
+            jq --arg ip "$docker_ip" '
+                if .dns then .dns |= map(select(. != $ip)) |
+                if .dns == [] then del(.dns) else . end
+                else . end
+            ' /etc/docker/daemon.json > /tmp/daemon.json.$$ && mv /tmp/daemon.json.$$ /etc/docker/daemon.json
+            systemctl restart docker 2>/dev/null || true
+        fi
+    fi
+fi
+
+# --- 6. Remove /etc/vitrum ---
+rm -rf /etc/vitrum
+
 log_notify "Vitrum client segregation complete"
 log_info "Start a new shell for changes to take effect"

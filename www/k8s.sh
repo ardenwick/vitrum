@@ -52,7 +52,7 @@ function generate_integrate_k8s_script()
     chmod +x "$script_file"
 
     log_info "Generated k8s integrate script at ${script_file}"
-    log_info "K8s clusters can integrate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate_k8s | INJECT_MODE=labeled bash"
+    log_info "K8s clusters can integrate with:       ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate_k8s | INJECT_MODE=labeled bash"
 }
 
 function generate_segregate_k8s_script()
@@ -82,5 +82,5 @@ function generate_segregate_k8s_script()
     chmod +x "$script_file"
 
     log_info "Generated k8s segregate script at ${script_file}"
-    log_info "K8s clusters can segregate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/segregate_k8s | bash"
+    log_info "K8s clusters can segregate with:       ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/segregate_k8s | bash"
 }

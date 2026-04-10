@@ -6,7 +6,7 @@ mydir="$(cd "$(dirname "$BASH_SOURCE")" && pwd)"
 source "$mydir/misc.sh"
 setup_stacktrace_trap
 
-nexus_proxied_url_pairs=$(cat "$mydir/nexus-proxied-urls.txt")
+nexus_proxied_url_pairs=$(load_nexus_proxied_url_pairs)
 domains=$(load_domains)
 
 # Deploy Nginx Docker container
@@ -20,7 +20,7 @@ function deploy_nginx_container() {
 
     # Collect all desired ports: 80, 443, plus non-standard ports from nexus URLs
     local all_ports="80 443"
-    all_ports+=" $(echo "$nexus_proxied_url_pairs" | awk '{print $2}' \
+    all_ports+=" $(echo "$nexus_proxied_url_pairs" | awk '{print $1}' \
         | grep -oP '://[^/]+:(\d+)' | grep -oP '\d+$' \
         | sort -un | grep -vE '^(80|443)$')"
 
@@ -78,5 +78,6 @@ generate_integrate_k8s_script "$domains"
 generate_segregate_k8s_script
 
 deploy_nginx_container "$nexus_proxied_url_pairs"
+DOCKER_DNS=true setup_docker_dns
 
 log_notify "Vitrum WWW server setup complete"
