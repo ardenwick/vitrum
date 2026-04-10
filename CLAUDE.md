@@ -29,17 +29,19 @@ vitrum/
     ├── setup_www.sh         # Thin orchestrator: sources siblings, runs setup pipeline
     ├── certs.sh             # CA + per-domain cert generation + shared SAN fallback
     ├── nginx.sh             # Nginx config generation: proxy map, per-domain SNI server blocks
-    ├── client.sh            # Client script generation (served at /integrate, /segregate)
+    ├── client.sh            # Client script generation (served at /integrate, /segregate, /integrate_win, /segregate_win)
     ├── k8s.sh               # K8s script generation (served at /integrate_k8s, /segregate_k8s)
     ├── verify_certs.sh      # Per-domain cert validation (CA chain, SAN, keyUsage)
     ├── download_www.sh      # Downloads files from URLs into local static cache
     ├── nexus-proxied-urls.txt  # ~400 NEXUS_URL ORIGINAL_URL mappings
     ├── domains.txt          # Domains served purely from local static files
     └── templates/
-        ├── integrate_client.sh.tpl     # Client integrate template
+        ├── integrate_client.sh.tpl     # Client integrate template (Linux + Git Bash)
         ├── integrate_k8s.sh.tpl        # K8s cluster integrate template (DNS + optional pod CA injection)
-        ├── segregate_client.sh.tpl       # Client segregate template
-        └── segregate_k8s.sh.tpl          # K8s cluster segregate template
+        ├── integrate_win.ps1.tpl       # Windows client integrate template (PowerShell)
+        ├── segregate_client.sh.tpl       # Client segregate template (Linux + Git Bash)
+        ├── segregate_k8s.sh.tpl          # K8s cluster segregate template
+        └── segregate_win.ps1.tpl         # Windows client segregate template (PowerShell)
 ```
 
 ## Setup Commands
@@ -59,11 +61,19 @@ vitrum/
 ./www/download_www.sh -l urls.txt
 ./www/download_www.sh https://example.com/file.tar.gz
 
-# Client integrate (run on client machines)
+# Client integrate — Linux (run on client machines)
 curl -sS http://<server-ip>/integrate | bash
 
-# Client segregate
+# Client segregate — Linux
 curl -sS http://<server-ip>/segregate | bash
+
+# Client integrate — Windows (Administrator PowerShell + Git Bash)
+iex (curl http://<server-ip>/integrate_win).Content              # PowerShell: hosts, CA, PATH
+curl -sS http://<server-ip>/integrate | ASSUME_ROOT=true bash    # Git Bash: Git-for-Windows CA + git wrapper
+
+# Client segregate — Windows
+iex (curl http://<server-ip>/segregate_win).Content
+curl -sS http://<server-ip>/segregate | ASSUME_ROOT=true bash
 
 # Kubernetes cluster integrate (run on machine with kubectl + cluster-admin)
 curl -sS http://<server-ip>/integrate_k8s | bash                      # DNS + node CA only

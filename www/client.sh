@@ -8,7 +8,7 @@ function generate_integrate_client_script()
         return 1
     fi
     local domains=$1
-    log_notify "Generating client integrate script"
+    log_info "Generating client integrate script"
     mkdir -p "$BASE/client"
 
     local script_file="$BASE/client/integrate-client.sh"
@@ -34,7 +34,8 @@ function generate_integrate_client_script()
     chmod +x "$script_file"
 
     log_info "Generated client integrate script at ${script_file}"
-    log_info "Clients can integrate with: curl -sS http://${MY_IP}/integrate | bash"
+    log_info "Clients can integrate with:            ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | bash"
+    log_info "Windows (Git Bash) can integrate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | ASSUME_ROOT=true bash"
 }
 
 function generate_segregate_client_script()
@@ -43,7 +44,7 @@ function generate_segregate_client_script()
         log_error "Source misc.sh first."
         return 1
     fi
-    log_notify "Generating client segregate script"
+    log_info "Generating client segregate script"
     mkdir -p "$BASE/client"
 
     local script_file="$BASE/client/segregate-client.sh"
@@ -60,5 +61,56 @@ function generate_segregate_client_script()
     chmod +x "$script_file"
 
     log_info "Generated client segregate script at ${script_file}"
-    log_info "Clients can segregate with: curl -sS http://${MY_IP}/segregate | bash"
+    log_info "Clients can segregate with:            ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/segregate | bash"
+    log_info "Windows (Git Bash) can segregate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/segregate | ASSUME_ROOT=true bash"
+}
+
+function generate_integrate_win_script()
+{
+    local domains=$1
+    log_info "Generating Windows integrate script"
+    mkdir -p "$BASE/client"
+
+    local script_file="$BASE/client/integrate-win.ps1"
+
+    declare -x VITRUM_SERVER="$MY_IP"
+    declare -x VITRUM_CA_CERT="$(cat "$BASE/ca/VitrumCA.pem")"
+    declare -x VITRUM_CA_CN
+    VITRUM_CA_CN=$(openssl x509 -in "$BASE/ca/VitrumCA.pem" -noout -subject -nameopt multiline \
+        | grep commonName | sed 's/.*= //')
+    declare -x VITRUM_HOSTS_ENTRIES="$(generate_ip_host_pairs "$MY_IP" "$domains")"
+
+    # Generate git.cmd wrapper from bin/git rewrite rules
+    local rewrite_args
+    rewrite_args=$(sed -n '/VITRUM_GIT_REWRITE BEGIN/,/VITRUM_GIT_REWRITE END/{ //d; p }' "$wwwdir/../bin/git" \
+        | grep -oP -- '-c url\.\S+' \
+        | sed 's/^/  /' | sed '$ ! s/$/ ^/')
+    declare -x VITRUM_GIT_CMD="@git ^
+${rewrite_args}
+  %*"
+
+    envsubst '${VITRUM_SERVER} ${VITRUM_CA_CERT} ${VITRUM_CA_CN} ${VITRUM_HOSTS_ENTRIES} ${VITRUM_GIT_CMD}' \
+        < "$wwwdir/templates/integrate_win.ps1.tpl" > "$script_file"
+
+    log_info "Generated Windows integrate script at ${script_file}"
+    log_info "Windows (PowerShell admin):${BOLD} iex (curl http://${MY_IP}/integrate_win).Content"
+}
+
+function generate_segregate_win_script()
+{
+    log_info "Generating Windows segregate script"
+    mkdir -p "$BASE/client"
+
+    local script_file="$BASE/client/segregate-win.ps1"
+
+    declare -x VITRUM_SERVER="$MY_IP"
+    declare -x VITRUM_CA_CN
+    VITRUM_CA_CN=$(openssl x509 -in "$BASE/ca/VitrumCA.pem" -noout -subject -nameopt multiline \
+        | grep commonName | sed 's/.*= //')
+
+    envsubst '${VITRUM_SERVER} ${VITRUM_CA_CN}' \
+        < "$wwwdir/templates/segregate_win.ps1.tpl" > "$script_file"
+
+    log_info "Generated Windows segregate script at ${script_file}"
+    log_info "Windows (PowerShell admin):${BOLD} iex (curl http://${MY_IP}/segregate_win).Content"
 }

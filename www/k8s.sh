@@ -8,7 +8,7 @@ function generate_integrate_k8s_script()
         return 1
     fi
     local domains="$1"
-    log_notify "Generating k8s integrate script"
+    log_info "Generating k8s integrate script"
     mkdir -p "$BASE/client"
 
     local script_file="$BASE/client/integrate-k8s.sh"
@@ -52,7 +52,7 @@ function generate_integrate_k8s_script()
     chmod +x "$script_file"
 
     log_info "Generated k8s integrate script at ${script_file}"
-    log_info "K8s clusters can integrate with: curl -sS http://${MY_IP}/integrate_k8s | INJECT_MODE=labeled bash"
+    log_info "K8s clusters can integrate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate_k8s | INJECT_MODE=labeled bash"
 }
 
 function generate_segregate_k8s_script()
@@ -61,7 +61,7 @@ function generate_segregate_k8s_script()
         log_error "Source misc.sh first."
         return 1
     fi
-    log_notify "Generating k8s segregate script"
+    log_info "Generating k8s segregate script"
     mkdir -p "$BASE/client"
 
     local script_file="$BASE/client/segregate-k8s.sh"
@@ -82,5 +82,5 @@ function generate_segregate_k8s_script()
     chmod +x "$script_file"
 
     log_info "Generated k8s segregate script at ${script_file}"
-    log_info "K8s clusters can segregate with: curl -sS http://${MY_IP}/segregate_k8s | bash"
+    log_info "K8s clusters can segregate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/segregate_k8s | bash"
 }

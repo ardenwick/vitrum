@@ -17,7 +17,7 @@ ${repr_install_git_wrapper}
 # Client integrate logic
 # ==============================
 
-if [ "$(id -u)" -ne 0 ]; then
+if [[ "$ASSUME_ROOT" != true && "$(id -u)" != 0 ]]; then
     log_fatal "Must run as root"
     exit 1
 fi

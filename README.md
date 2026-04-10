@@ -36,7 +36,7 @@ Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持�
 ./www/setup_www.sh
 ```
 
-### 客户端接入
+### 客户端接入（Linux）
 
 ```bash
 # 安装（在客户端机器上执行）
@@ -44,6 +44,28 @@ curl -sS http://<server-ip>/integrate | bash
 
 # 卸载
 curl -sS http://<server-ip>/segregate | bash
+```
+
+### 客户端接入（Windows）
+
+管理员 PowerShell 中执行（在Windows开始图标上右键）：
+
+```powershell
+# 安装
+iex (curl http://<server-ip>/integrate_win).Content
+
+# 卸载
+iex (curl http://<server-ip>/segregate_win).Content
+```
+
+如果使用 Git for Windows，在 Git Bash 中执行：
+
+```bash
+# 安装
+curl -sS http://<server-ip>/integrate | ASSUME_ROOT=true bash
+
+# 卸载
+curl -sS http://<server-ip>/segregate | ASSUME_ROOT=true bash
 ```
 
 ### Kubernetes 集群接入
@@ -98,17 +120,19 @@ vitrum/
     ├── misc.sh                 # 通用工具：域名加载、hosts 更新、git wrapper 安装等
     ├── certs.sh                # CA 生成 + 逐域名证书 + 共享 SAN 回退证书
     ├── nginx.sh                # Nginx 配置生成：代理 map、逐域名 SNI server block
-    ├── client.sh               # 客户端脚本生成（GET /integrate, /segregate）
+    ├── client.sh               # 客户端脚本生成（GET /integrate, /segregate, /integrate_win, /segregate_win）
     ├── k8s.sh                  # K8s 脚本生成（GET /integrate_k8s, /segregate_k8s）
     ├── verify_certs.sh         # 逐域名证书校验
     ├── download_www.sh         # 从 URL 下载静态文件到本地缓存
     ├── nexus-proxied-urls.txt  # Nexus 代理 URL 映射（~400 条）
     ├── domains.txt             # 仅本地静态文件服务的域名列表
     └── templates/
-        ├── integrate_client.sh.tpl     # 客户端安装模板
+        ├── integrate_client.sh.tpl     # 客户端安装模板（Linux + Git Bash）
         ├── integrate_k8s.sh.tpl        # K8s 集群安装模板
-        ├── segregate_client.sh.tpl       # 客户端卸载模板
-        └── segregate_k8s.sh.tpl          # K8s 集群卸载模板
+        ├── integrate_win.ps1.tpl       # Windows 客户端安装模板（PowerShell）
+        ├── segregate_client.sh.tpl     # 客户端卸载模板（Linux + Git Bash）
+        ├── segregate_k8s.sh.tpl        # K8s 集群卸载模板
+        └── segregate_win.ps1.tpl       # Windows 客户端卸载模板（PowerShell）
 ```
 
 

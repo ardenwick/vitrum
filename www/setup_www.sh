@@ -70,6 +70,8 @@ generate_nginx_config "$domains" "$nexus_proxied_url_pairs"
 source "$mydir/client.sh"
 generate_integrate_client_script "$domains"
 generate_segregate_client_script
+generate_integrate_win_script "$domains"
+generate_segregate_win_script
 
 source "$mydir/k8s.sh"
 generate_integrate_k8s_script "$domains"

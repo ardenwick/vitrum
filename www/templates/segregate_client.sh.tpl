@@ -9,7 +9,7 @@ ${repr_VITRUM_SERVER}
 # Client segregate logic
 # ==============================
 
-if [ "$(id -u)" -ne 0 ]; then
+if [[ "$ASSUME_ROOT" != true && "$(id -u)" != 0 ]]; then
     log_fatal "Must run as root"
     exit 1
 fi
@@ -27,11 +27,13 @@ elif [ -f /etc/pki/ca-trust/source/anchors/VitrumCA.pem ]; then
 elif [ -f /etc/pki/trust/anchors/VitrumCA.pem ]; then
     rm -f /etc/pki/trust/anchors/VitrumCA.pem
     update-ca-certificates
+elif [ -f /mingw64/ssl/certs/ca-bundle.crt ]; then
+    sed -i '/### VITRUM_CA BEGIN/,/### VITRUM_CA END/d' /mingw64/ssl/certs/ca-bundle.crt
 else
     log_warn "VitrumCA not found in standard locations"
 fi
 # Clean up any dangling symlinks in common cert directories
-rm -f /etc/ssl/certs/VitrumCA.pem
+rm -f /etc/ssl/certs/VitrumCA.pem 2>/dev/null || true
 
 # --- 2. Remove Vitrum entries from /etc/hosts ---
 log_info "Restoring /etc/hosts"

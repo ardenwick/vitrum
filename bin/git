@@ -2,8 +2,10 @@
 mydir="$(dirname "$BASH_SOURCE")"
 export PATH=$(echo "$PATH" | tr : '\n' | uniq | grep -v "^$mydir" | tr '\n' : | sed 's/:*$//') # Don't do 'sort' because the order matters.
 
+### VITRUM_GIT_REWRITE BEGIN
 command git \
     -c url."http://mirrors.sangfor.org/github/".insteadOf="https://github.com/" \
     -c url."http://mirrors.sangfor.org/nexus/repository/gitee/".insteadOf="https://gitee.com/" \
     -c url."http://mirrors.sangfor.org/nexus/repository/gitlab/".insteadOf="https://gitlab.com/" \
     "$@"
+### VITRUM_GIT_REWRITE END

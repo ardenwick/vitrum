@@ -152,6 +152,16 @@ location = /segregate_k8s {
     default_type text/plain;
 }
 
+location = /integrate_win {
+    alias ${BASE}/client/integrate-win.ps1;
+    default_type text/plain;
+}
+
+location = /segregate_win {
+    alias ${BASE}/client/segregate-win.ps1;
+    default_type text/plain;
+}
+
 location / {
     if ($nexus_backend != "") {
         proxy_pass $nexus_backend;
