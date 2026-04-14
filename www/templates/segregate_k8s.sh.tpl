@@ -3,6 +3,8 @@ set -eE
 
 ${repr_logging}
 
+${repr_misc}
+
 ${repr_VITRUM_CA_INSTALLER_YAML}
 ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA}
 
@@ -57,27 +59,37 @@ kubectl delete --ignore-not-found=true ns vitrum-system
 
 # --- 6. Restore CoreDNS Corefile ---
 log_info "Restoring CoreDNS Corefile"
-if kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' 2>/dev/null | grep -q '# VITRUM_SECTION_START'; then
-    COREDNS_CM=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')
-    RESTORED_COREFILE=$(echo "$COREDNS_CM" | sed '/# VITRUM_SECTION_START/,/# VITRUM_SECTION_END/d')
+
+corefile=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')
+
+if grep -q '# ADDED BY VITRUM' <<<"$corefile"; then
+    forward_block=""
+    coredns_config_cut_plugin_block forward corefile forward_block
+
+    # Extract the server IP from the comment that was added by integrate
+    vitrum_ip=$(head -1 <<<"$forward_block" | grep -oP '# ADDED BY VITRUM: \K\S+' || true)
+    if [[ -n "$vitrum_ip" ]]; then
+        # Strip the added IP and the comment from the forward head line
+        forward_block=$(sed -r "1s| *$vitrum_ip||; 1s| *# ADDED BY VITRUM.*||" <<<"$forward_block")
+    fi
+    # Remove option lines added by Vitrum
+    forward_block=$(grep -v '# ADDED BY VITRUM' <<<"$forward_block")
+
+    # Check if forward still has upstreams (i.e. it existed before /integrate)
+    remaining=$(head -1 <<<"$forward_block" | grep -oP 'forward \.\s+\K[^{ ]+' || true)
+    if [[ -z "$remaining" ]]; then
+        # Forward was added entirely by us — drop it
+        forward_block=""
+    fi
+
+    coredns_config_paste_plugin_block corefile "$forward_block"
+
     kubectl -n kube-system patch configmap coredns --type merge \
-        -p "{\"data\":{\"Corefile\":$(echo "$RESTORED_COREFILE" | jq -Rs .)}}"
+        -p "{\"data\":{\"Corefile\":$(jq -Rs . <<<"$corefile")}}"
     log_info "CoreDNS Corefile restored"
 else
     log_info "CoreDNS not patched by Vitrum, skipping"
 fi
-
-# --- 6. Remove CoreDNS hosts volume from Deployment (before deleting ConfigMap) ---
-log_info "Removing CoreDNS volume mount from Deployment"
-# Use kubectl replace (not apply) to force full replacement — apply merges lists back
-kubectl -n kube-system get deployment coredns -o json | \
-    jq 'del(.spec.template.spec.volumes[] | select(.name == "vitrum-coredns-hosts")) |
-        del(.spec.template.spec.containers[0].volumeMounts[] | select(.name == "vitrum-coredns-hosts"))' | \
-    kubectl replace -f -
-
-# --- 7. Remove CoreDNS hosts ConfigMap mount ---
-log_info "Removing CoreDNS hosts ConfigMap"
-kubectl -n kube-system delete --ignore-not-found=true configmap vitrum-coredns-hosts
 
 # --- 7. Restart CoreDNS to apply changes ---
 log_info "Restarting CoreDNS to apply changes"

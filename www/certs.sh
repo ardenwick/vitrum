@@ -123,10 +123,8 @@ function install_ca()
         echo "$ca_cert" > /etc/pki/trust/anchors/VitrumCA.pem
         update-ca-certificates
     elif [ -f /mingw64/ssl/certs/ca-bundle.crt ]; then # Git for Windows (Git Bash)
-        local bundle="/mingw64/ssl/certs/ca-bundle.crt"
-        local marker="### VITRUM_CA BEGIN" end_marker="### VITRUM_CA END"
-        sed -i "/$marker/,/$end_marker/d" "$bundle"
-        { echo "$marker"; echo "$ca_cert"; echo "$end_marker"; } >> "$bundle"
+        del_vitrum_section '/mingw64/ssl/certs/ca-bundle.crt' '###'
+        add_vitrum_section '/mingw64/ssl/certs/ca-bundle.crt' '###' "$ca_cert" false false
     else
         log_warn "Unknown OS — manually install the CA certificate"
         echo "$ca_cert"

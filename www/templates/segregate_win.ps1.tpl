@@ -7,8 +7,8 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     Write-Error 'Must run as Administrator'; exit 1
 }
 
-$VitrumBin = 'C:\Program Files\vitrum\bin'
 $VitrumDir = 'C:\Program Files\vitrum'
+$VitrumBin = 'C:\Program Files\vitrum\bin'
 
 # --- 1. Remove CA certificate ---
 Write-Host '[Vitrum] Removing VitrumCA from Windows certificate store'
@@ -19,16 +19,28 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host '[Vitrum] VitrumCA not found in certificate store, skipping'
 }
 
-# --- 2. Remove Vitrum entries from hosts file ---
-Write-Host '[Vitrum] Restoring hosts file'
+# --- 2. Remove Vitrum entries from hosts file and DNS ---
+Write-Host '[Vitrum] Restoring hosts file and DNS settings'
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
-$startMarker = '### VITRUM_MIRRORED_DOMAINS BEGIN'
-$endMarker = '### VITRUM_MIRRORED_DOMAINS END'
+$startMarker = '### VITRUM SECTION BEGIN'
+$endMarker = '### VITRUM SECTION END'
 
 $content = Get-Content $hostsPath -Raw -ErrorAction SilentlyContinue
 if ($content) {
     $content = $content -replace "(?ms)$([regex]::Escape($startMarker)).*?$([regex]::Escape($endMarker))\r?\n?", ''
     Set-Content $hostsPath $content -NoNewline
+}
+
+Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
+    $dns = (Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses
+    $cleaned = @($dns | Where-Object { $_ -ne '${VITRUM_SERVER}' })
+    if ($cleaned.Count -ne $dns.Count) {
+        if ($cleaned.Count -gt 0) {
+            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses $cleaned
+        } else {
+            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses
+        }
+    }
 }
 
 # --- 3. Remove git wrapper ---

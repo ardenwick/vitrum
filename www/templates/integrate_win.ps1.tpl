@@ -8,6 +8,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 }
 
 $VitrumServer = '${VITRUM_SERVER}'
+$VitrumDir = 'C:\Program Files\vitrum'
 $VitrumBin = 'C:\Program Files\vitrum\bin'
 
 # --- 1. Install CA certificate ---
@@ -19,22 +20,32 @@ ${VITRUM_CA_CERT}
 certutil -addstore -f 'Root' $tmpCa | Out-Null
 Remove-Item $tmpCa
 
-# --- 2. Update hosts file ---
-Write-Host '[Vitrum] Updating hosts file'
-$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
-$startMarker = '### VITRUM_MIRRORED_DOMAINS BEGIN'
-$endMarker = '### VITRUM_MIRRORED_DOMAINS END'
+# --- 2. Update hosts file or DNS ---
+if ($env:USE_DNS -eq 'true') {
+    Write-Host '[Vitrum] Configuring DNS to use Vitrum server at ${VITRUM_SERVER}'
+    Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
+        $dns = (Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses
+        if ($dns -notcontains '${VITRUM_SERVER}') {
+            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses (@('${VITRUM_SERVER}') + $dns)
+        }
+    }
+} else {
+    Write-Host '[Vitrum] Updating hosts file'
+    $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+    $startMarker = '### VITRUM SECTION BEGIN'
+    $endMarker = '### VITRUM SECTION END'
 
-$content = Get-Content $hostsPath -Raw -ErrorAction SilentlyContinue
-if (-not $content) { $content = '' }
-$content = $content -replace "(?ms)$([regex]::Escape($startMarker)).*?$([regex]::Escape($endMarker))\r?\n?", ''
+    $content = Get-Content $hostsPath -Raw -ErrorAction SilentlyContinue
+    if (-not $content) { $content = '' }
+    $content = $content -replace "(?ms)$([regex]::Escape($startMarker)).*?$([regex]::Escape($endMarker))\r?\n?", ''
 
-$entries = @'
+    $entries = @'
 ${VITRUM_HOSTS_ENTRIES}
 '@
 
-$content = $content.TrimEnd() + "`r`n" + $startMarker + "`r`n" + $entries.Trim() + "`r`n" + $endMarker + "`r`n"
-Set-Content $hostsPath $content -NoNewline
+    $content = $content.TrimEnd() + "`r`n" + $startMarker + "`r`n" + $entries.Trim() + "`r`n" + $endMarker + "`r`n"
+    Set-Content $hostsPath $content -NoNewline
+}
 
 # --- 3. Install git wrapper ---
 Write-Host '[Vitrum] Installing git wrapper'
@@ -54,6 +65,15 @@ if ($sysPath -notlike "*$VitrumBin*") {
     Add-Type -Namespace Win32 -Name NativeMethods -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
     $result = [UIntPtr]::Zero
     [Win32.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result) | Out-Null
+}
+
+# --- 5. Download segregate script for offline use ---
+$segregateScript = Join-Path $VitrumDir 'bin' 'segregate_win.ps1'
+try {
+    Invoke-WebRequest -Uri "http://${VITRUM_SERVER}/segregate_win" -OutFile "${segregateScript}" -UseBasicParsing
+    Write-Host "[Vitrum] Downloading segregate script ${segregateScript}"
+} catch {
+    Write-Host '[Vitrum] Warning: Could not download segregate_win script'
 }
 
 Write-Host '[Vitrum] Windows integration complete (server: ${VITRUM_SERVER})'

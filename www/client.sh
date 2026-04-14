@@ -26,7 +26,7 @@ function generate_integrate_client_script()
 
     envsubst '
         ${repr_VITRUM_SERVER} ${repr_VITRUM_CA_CERT} ${repr_VITRUM_GIT_WRAPPER}
-        ${repr_domains} ${repr_misc}
+        ${repr_domains} ${repr_misc} ${repr_dns}
         ${repr_install_ca} ${repr_install_git_wrapper}
         ${repr_logging}
     ' < "$wwwdir/templates/integrate_client.sh.tpl" > "$script_file"
@@ -35,7 +35,7 @@ function generate_integrate_client_script()
 
     log_info "Generated client integrate script at ${script_file}"
     log_info "Clients can integrate with:            ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | bash"
-    log_info "  + Docker DNS:                        ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | DOCKER_DNS=true bash"
+    log_info "  without DNS (static hosts):          ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | USE_DNS=false bash"
     log_info "Windows (Git Bash) can integrate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | ASSUME_ROOT=true bash"
 }
 
@@ -56,7 +56,7 @@ function generate_segregate_client_script()
 
     envsubst '
         ${repr_VITRUM_SERVER}
-        ${repr_logging}
+        ${repr_logging} ${repr_misc}
     ' < "$wwwdir/templates/segregate_client.sh.tpl" > "$script_file"
 
     chmod +x "$script_file"

@@ -15,7 +15,6 @@ function generate_integrate_k8s_script()
 
     local VITRUM_SERVER="$MY_IP"
     local VITRUM_CA_CERT="$(cat "$BASE/ca/VitrumCA.pem")"
-    local VITRUM_HOSTS_ENTRIES="$(generate_ip_host_pairs $VITRUM_SERVER "$domains")"
 
     # Generate a TLS cert for the webhook service (signed by VitrumCA)
     sign_cert "$BASE/ca/VitrumCA.pem" "$BASE/ca/VitrumCA.key" \
@@ -31,18 +30,15 @@ function generate_integrate_k8s_script()
 
     declare -x repr_VITRUM_SERVER="$(declare -p VITRUM_SERVER)"
     declare -x repr_VITRUM_CA_CERT="$(declare -p VITRUM_CA_CERT)"
-    declare -x repr_VITRUM_HOSTS_ENTRIES="$(declare -p VITRUM_HOSTS_ENTRIES)"
     declare -x repr_VITRUM_WEBHOOK_CERT_B64="$(declare -p VITRUM_WEBHOOK_CERT_B64)"
     declare -x repr_VITRUM_WEBHOOK_KEY_B64="$(declare -p VITRUM_WEBHOOK_KEY_B64)"
 
     envsubst '
         ${repr_VITRUM_SERVER} ${repr_VITRUM_CA_CERT}
-        ${repr_VITRUM_HOSTS_ENTRIES}
         ${repr_VITRUM_WEBHOOK_CERT_B64} ${repr_VITRUM_WEBHOOK_KEY_B64}
-        ${repr_logging}
+        ${repr_logging} ${repr_misc}
         ${repr_VITRUM_CA_INSTALLER_YAML}
         ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_INSTALL_CA}
-        ${repr_VITRUM_COREDNS_PATCH}
         ${repr_VITRUM_WEBHOOK_NGINX_CONF}
         ${repr_VITRUM_WEBHOOK_NJS}
         ${repr_VITRUM_WEBHOOK_YAML}
@@ -74,7 +70,7 @@ function generate_segregate_k8s_script()
 
     envsubst '
         ${repr_VITRUM_SERVER}
-        ${repr_logging}
+        ${repr_logging} ${repr_misc}
         ${repr_VITRUM_CA_INSTALLER_YAML}
         ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA}
     ' < "$wwwdir/templates/segregate_k8s.sh.tpl" > "$script_file"

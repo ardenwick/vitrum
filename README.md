@@ -42,8 +42,11 @@ Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持�
 # 安装（在客户端机器上执行）
 curl -sS http://<server-ip>/integrate | bash
 
-# 卸载
+# 卸载（在线）
 curl -sS http://<server-ip>/segregate | bash
+
+# 卸载（离线，使用安装时下载的脚本）
+/usr/local/share/vitrum/bin/segregate.sh
 ```
 
 ### 客户端接入（Windows）
@@ -54,8 +57,11 @@ curl -sS http://<server-ip>/segregate | bash
 # 安装
 iex (curl http://<server-ip>/integrate_win).Content
 
-# 卸载
+# 卸载（在线）
 iex (curl http://<server-ip>/segregate_win).Content
+
+# 卸载（离线，使用安装时下载的脚本）
+& 'C:\Program Files\vitrum\bin\segregate_win.ps1'
 ```
 
 如果使用 Git for Windows，在 Git Bash 中执行：
@@ -70,32 +76,35 @@ curl -sS http://<server-ip>/segregate | ASSUME_ROOT=true bash
 
 ### Docker 容器信任 CA
 
-客户端执行 `/integrate` 后，VitrumCA 存放在 `/etc/vitrum/VitrumCA.pem`。可挂载到容器中使用：
+客户端执行 `/integrate` 后，VitrumCA 存放在 `/etc/vitrum/VitrumCA.crt`。可挂载到容器中使用：
 
 ```bash
-docker run -v /etc/vitrum/VitrumCA.pem:/etc/vitrum/VitrumCA.pem:ro ...
+docker run -v /etc/vitrum/VitrumCA.crt:/etc/vitrum/VitrumCA.crt:ro ...
 ```
 
 容器内初始化 CA 信任（根据基础镜像选择）：
 
 如果镜像内 _没有_ `update-ca-certificates` / `update-ca-trust` 工具：
 ```bash
-cat /etc/vitrum/VitrumCA.pem >> /etc/ssl/certs/ca-certificates.crt
+# Debian/Ubuntu/Alpine
+cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-certificates.crt
+# RHEL/CentOS
+cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-bundle.crt
 ```
 
 如果镜像内 _有_ `update-ca-certificates` / `update-ca-trust` 工具：
 ```bash
 # Debian/Ubuntu/Alpine
-cp /etc/vitrum/VitrumCA.pem /usr/local/share/ca-certificates/VitrumCA.crt && update-ca-certificates
+cp /etc/vitrum/VitrumCA.crt /usr/local/share/ca-certificates/VitrumCA.crt && update-ca-certificates
 
 # RHEL/CentOS
-cp /etc/vitrum/VitrumCA.pem /etc/pki/ca-trust/source/anchors/VitrumCA.pem && update-ca-trust
+cp /etc/vitrum/VitrumCA.crt /etc/pki/ca-trust/source/anchors/VitrumCA.crt && update-ca-trust
 ```
 
-如需 DNS 解析（使 Docker 容器透明访问 Vitrum 代理），可在执行 `/integrate` 时启用 dnsmasq：
+如需 DNS 解析（使 Docker 容器透明访问 Vitrum 代理），可在执行 `/integrate` 时禁用 DNS 模式：
 
 ```bash
-curl -sS http://<server-ip>/integrate | DOCKER_DNS=true bash # 会重启 dockerd 服务
+curl -sS http://<server-ip>/integrate | USE_DNS=false bash  # 改用 /etc/hosts 静态域名条目
 ```
 
 ### Kubernetes 集群接入
@@ -112,8 +121,11 @@ curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=labeled bash
 # 自动注入 CA 到所有 Pod
 curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=all bash
 
-# 卸载
+# 卸载（在线）
 curl -sS http://<server-ip>/segregate_k8s | bash
+
+# 卸载（离线，使用安装时下载的脚本）
+/usr/local/share/vitrum/bin/segregate_k8s.sh
 ```
 
 **INJECT_MODE 说明：**

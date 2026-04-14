@@ -45,7 +45,7 @@ check "git wrapper rewrites github.com" 'echo "$git_config" | grep -q "github.co
 
 # --- /etc/hosts ---
 log_notify "Checking /etc/hosts"
-check "/etc/hosts has VITRUM_MIRRORED_DOMAINS block" grep -q "VITRUM_MIRRORED_DOMAINS BEGIN" /etc/hosts
+check "/etc/hosts has VITRUM SECTION BEGIN block" grep -q "VITRUM SECTION BEGIN" /etc/hosts
 
 # Spot-check a few key domains
 for domain in github.com registry.npmjs.org pypi.org; do

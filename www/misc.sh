@@ -3,7 +3,11 @@
 
 declare -x BASE="${BASE:-/data/vitrum}"
 declare -x DOMAINS_FILE="domains.txt"
-declare -x MY_IP=$(ip route get 8 | grep -Po '(?<=src )[^ ]+')
+declare -x IFACE MY_IP
+
+declare -x DEFAULT_UPSTREAM_DNS=${DEFAULT_UPSTREAM_DNS:-'10.8.8.8 10.6.6.6'}
+
+read -r IFACE MY_IP <<<"$([[ "$(ip route get 8 | head -1)" =~ 'dev '([^ ]+)' src '([^ ]+) ]]; echo ${BASH_REMATCH[1]} ${BASH_REMATCH[2]})"
 
 wwwdir="$(cd "$(dirname "$BASH_SOURCE")" && pwd)"
 source "$wwwdir/logging.sh"
@@ -26,7 +30,126 @@ function unindent()
 {
     local text=$1; [ -n "$text" ] || text=$(cat)
     local indent=$(sed -nr '/^ +/{s|^( +)[^ ].*$|\1|p}' <<<"$text" | head -1)
-    sed -r "s|^$indent||g" <<<"$text"
+    sed -r "s|^$indent||g; s|^\s+$||g" <<<"$text"
+}
+
+# file=$1 comment=${2:-'#'} content=$3 top=${4:-'true'} backup=${5:-'true'}
+function add_vitrum_section()
+{
+    local file=$1 comment=${2:-'#'} content=$3 top=${4:-'true'} backup=${5:-'true'}
+    # Backup original file (only if not already backed up by us)
+    if [[ "$backup" == true && ! -f "$file.bak" ]]; then
+        command cp "$file" "$file.bak"
+    fi
+    content=$(
+        echo "$comment VITRUM SECTION BEGIN"
+        echo "$content"
+        echo "$comment VITRUM SECTION END"
+    )
+    if [ "$top" == true ]; then
+        echo "$content"
+        cat "$file"
+    else
+        cat "$file"
+        echo "$content"
+    fi > "$file.tmp.$$"
+    command mv -f "$file.tmp.$$" "$file"
+}
+
+# file=$1 comment=${2:-'#'}
+function del_vitrum_section()
+{
+    local file=$1 comment=${2:-'#'}
+    sed -i "/^$comment VITRUM SECTION BEGIN/,/^$comment VITRUM SECTION END/d" "$file"
+}
+
+function has_vitrum_section()
+{
+    { if [ $# -gt 0 ]; then echo "$*"; else cat; fi } | grep -q ' VITRUM SECTION BEGIN'
+}
+
+function coredns_config_cut_plugin_block()
+{
+    local plugin=$1
+    local var_text=$2 var_plugin_block=$3
+    local _text="${!var_text}" _plugin_block=''
+
+    [[ "$plugin" =~ ^[a-z][a-z0-9_]+$ ]] || {
+        echo "Invalid plugin name: '$plugin'."
+        return 1
+    }
+    # without brace
+    _plugin_block=$(sed -nr "/^(\s*$plugin [^{]+)$/p" <<<"$_text")
+    if [ -n "$_plugin_block" ]; then
+        _text=$(sed -r "/^(\s*$plugin [^{]+)$/c\\
+# CONTENT DELETED BY VITRUM: $plugin
+" <<<"$_text")
+        _plugin_block="$_plugin_block {
+}"
+    else # braced (allow trailing comment after {)
+        _plugin_block=$(sed -nr "/^(\s*$plugin\s[^{]*)\\{.*$/,/^\s*}/p" <<<"$_text")
+        if [ -n "$_plugin_block" ]; then
+            _text=$(sed -r "/^(\s*$plugin\s[^{]*)\\{.*$/,/^\s*}/c\\
+# CONTENT DELETED BY VITRUM: $plugin
+" <<<"$_text")
+        fi
+    fi
+    eval "$var_text=\${_text}"
+    eval "$var_plugin_block=\${_plugin_block}"
+}
+
+# Re-insert a plugin block into a corefile that was previously cut.
+# If the placeholder marker exists, replaces it. Otherwise appends
+# before the last closing brace of the server block.
+# If plugin_block is empty, just removes the placeholder.
+function coredns_config_paste_plugin_block()
+{
+    local var_corefile=$1 plugin_block=$2
+    local _corefile=${!var_corefile}
+    local _placeholder="# CONTENT DELETED BY VITRUM:"
+
+    if grep -q "$_placeholder" <<<"$_corefile"; then
+        # Replace the placeholder line with the block (or remove it)
+        local _line
+        _line=$(grep "$_placeholder" <<<"$_corefile")
+        if [[ -n "$plugin_block" ]]; then
+            _corefile="${_corefile/"$_line"/$plugin_block}"
+        else
+            _corefile=$(grep -v "$_placeholder" <<<"$_corefile")
+        fi
+    elif [[ -n "$plugin_block" ]]; then
+        # No placeholder — append before the last closing brace
+        _corefile=$(awk -v block="$plugin_block" '
+            /^\}/ && !done { print block; done=1 }
+            { print }
+        ' <<<"$_corefile")
+    fi
+    eval "$var_corefile=\${_corefile}"
+}
+
+function coredns_config_plugin_block_insert_option()
+{
+    local var_block=$1
+    local option=$2 arguments=$3
+    local _block=${!var_block}
+    local head=$(echo "$_block" | head -1)
+    local body=$(echo "$_block" | tail -n+2)
+    local indent=$(echo "$head" | grep -Po '^ +')
+
+    # normalize spaces and comments for comparison
+    option_with_params=$(echo "$option $arguments" | grep -P "^\s*$option\b" | sed -r 's|#.*$||; s|^ +||; s| +$||; s| +| |;')
+    existing_option_with_params=$(echo "$body" | grep -P "^\s*$option\b" | sed -r 's|#.*$||; s|^ +||; s| +$||; s| +| |;')
+
+    if [ -n "$existing_option_with_params" ]; then
+        if [ "$option_with_params" != "$existing_option_with_params" ]; then
+            echo "Option '$option' already exists and differs in arguments to insert."
+            return 1
+        else # same
+            return 0
+        fi
+    fi
+    _block="$head"$'\n'"$indent    $option $arguments # ADDED BY VITRUM"$'\n'"$body"
+    eval "$var_block=\${_block}"
 }
 
 function load_nexus_proxied_url_pairs()
@@ -34,6 +157,12 @@ function load_nexus_proxied_url_pairs()
     # remove commented lines
     awk '! /^ *#/' "$wwwdir/nexus-proxied-urls.txt"
 }
+
+function docker_bridge_ip()
+{(
+    set -o pipefail
+    ip -4 addr show docker0 | awk -v FS='[ /]+' '/ inet /{print $3}'
+)}
 
 function load_domains()
 {
@@ -56,20 +185,9 @@ function generate_ip_host_pairs()
 function update_etc_hosts()
 {
     local ip=$1 domains=$2
-    local tmp_file="/tmp/hosts.$$"
-    local start_marker="### VITRUM_MIRRORED_DOMAINS BEGIN"
-    local end_marker="### VITRUM_MIRRORED_DOMAINS END"
-
     ETC_HOSTS=${ETC_HOSTS:-"/etc/hosts"}
-
-    cp "$ETC_HOSTS" "$tmp_file"
-    sed -i "/$start_marker/,/$end_marker/d" "$tmp_file"
-
-    echo "$start_marker" >> "$tmp_file"
-    generate_ip_host_pairs "$ip" "$domains" >> "$tmp_file"
-    echo "$end_marker" >> "$tmp_file"
-
-    command mv "$tmp_file" "$ETC_HOSTS"
+    del_vitrum_section "$ETC_HOSTS" '###'
+    add_vitrum_section "$ETC_HOSTS" '###' "$(generate_ip_host_pairs "$ip" "$domains")" false false
     log_info "Updated $ETC_HOSTS with $(echo $domains | wc -w) domain entries"
 }
 
@@ -99,112 +217,11 @@ function install_git_wrapper()
     # Non-login interactive shells: /etc/bash.bashrc (Debian) or /etc/bashrc (RHEL)
     local bashrc="/etc/bash.bashrc"
     [ -f "$bashrc" ] || bashrc="/etc/bashrc"
-    if [ -f "$bashrc" ] && ! grep -qF "$bin_dir" "$bashrc"; then
-        echo "$profile_line" >> "$bashrc"
-    fi
-}
-
-# Configure dnsmasq (as Docker container) + Docker daemon.json so containers
-# resolve Vitrum domains. dnsmasq reads /etc/hosts (already populated by
-# update_etc_hosts) and /etc/resolv.conf, so no extra hosts file is needed.
-function setup_docker_dns()
-{
-    if [[ "$DOCKER_DNS" != true ]]; then
-        return
-    fi
-
-    if ! command -v docker &>/dev/null || [ ! -S /var/run/docker.sock ]; then
-        log_warn "DOCKER_DNS=true but Docker not found, skipping"
-        return
-    fi
-
-    log_info "Configuring DNS for Docker containers"
-
-    local docker_ip
-    docker_ip=$(ip -4 addr show docker0 2>/dev/null | grep -oP '(?<=inet )\S+' | cut -d/ -f1)
-    if [[ -z "$docker_ip" ]]; then
-        log_warn "docker0 bridge not found, skipping Docker DNS setup"
-        return
-    fi
-
-    # Generate dnsmasq config
-    local conf_dir="/etc/vitrum/dnsmasq"
-    mkdir -p "$conf_dir"
-    unindent "
-        # Vitrum DNS for Docker containers
-        log-queries
-        listen-address=$docker_ip
-        bind-interfaces
-    " > "$conf_dir/dnsmasq.conf"
-
-    # Run dnsmasq as a Docker container with host /etc/hosts and /etc/resolv.conf
-    (
-        set -x;
-        docker rm -f vitrum-dnsmasq 2>/dev/null || true
-        docker run --detach --name vitrum-dnsmasq --restart always \
-            --network=host \
-            -v /etc/hosts:/etc/hosts:ro \
-            -v /etc/resolv.conf:/etc/resolv.conf:ro \
-            -v "$conf_dir/dnsmasq.conf:/etc/dnsmasq.conf:ro" \
-            strm/dnsmasq --no-daemon --log-facility=-
-    )
-
-    # Merge 'dns' key into Docker daemon.json
-
-    # Skip if dockerd was started with --dns (conflicts with daemon.json dns key)
-    if tr '\0' ' ' < /proc/$(pgrep -xo dockerd)/cmdline 2>/dev/null | grep -q -- '--dns'; then
-        log_warn "dockerd started with --dns flag, cannot set dns in daemon.json — please configure manually"
-        return
-    fi
-
-    local daemon_json="/etc/docker/daemon.json"
-    if [ -f "$daemon_json" ] && command -v jq &>/dev/null; then
-        jq --arg ip "$docker_ip" '.dns = [$ip] + ([.dns // [] | .[] | select(. != $ip)])' \
-            "$daemon_json" > "$daemon_json.tmp" && mv "$daemon_json.tmp" "$daemon_json"
-    elif [ -f "$daemon_json" ]; then
-        log_warn "jq not found, cannot merge daemon.json — add {\"dns\": [\"$docker_ip\"]} manually"
-        return
-    else
-        mkdir -p /etc/docker
-        echo "{\"dns\": [\"$docker_ip\"]}" > "$daemon_json"
-    fi
-
-    (
-        set -x;
-        systemctl restart docker
-    )
-    log_info "Docker DNS configured via dnsmasq at $docker_ip"
-}
-
-# Undo setup_docker_dns: remove dnsmasq container and Docker daemon.json dns entry.
-function teardown_docker_dns()
-{
-    if ! docker inspect vitrum-dnsmasq &>/dev/null 2>&1; then
-        return
-    fi
-
-    log_info "Removing Docker DNS configuration"
-
-    docker rm -f vitrum-dnsmasq 2>/dev/null || true
-    rm -rf "$BASE/dnsmasq"
-
-    local daemon_json="/etc/docker/daemon.json"
-    if [ -f "$daemon_json" ] && command -v jq &>/dev/null; then
-        local docker_ip
-        docker_ip=$(ip -4 addr show docker0 2>/dev/null | grep -oP '(?<=inet )\S+' | cut -d/ -f1)
-        if [[ -n "$docker_ip" ]]; then
-            jq --arg ip "$docker_ip" '
-                if .dns then .dns |= map(select(. != $ip)) |
-                if .dns == [] then del(.dns) else . end
-                else . end
-            ' "$daemon_json" > "$daemon_json.tmp" && mv "$daemon_json.tmp" "$daemon_json"
-            (
-                set -x
-                systemctl restart docker
-            )
-        fi
+    if [ -f "$bashrc" ]; then
+        del_vitrum_section "$bashrc" '###'
+        add_vitrum_section "$bashrc" '###' "$profile_line" false false
     fi
 }
 
 declare -gx repr_logging=$(tail -n +2 "$wwwdir/logging.sh")
-declare -gx repr_misc=$(declare -f setup_stacktrace_trap unindent generate_ip_host_pairs update_etc_hosts install_git_wrapper setup_docker_dns teardown_docker_dns)
+declare -gx repr_misc=$(declare -f setup_stacktrace_trap unindent docker_bridge_ip add_vitrum_section del_vitrum_section has_vitrum_section coredns_config_cut_plugin_block coredns_config_paste_plugin_block coredns_config_plugin_block_insert_option generate_ip_host_pairs update_etc_hosts install_git_wrapper)

@@ -3,14 +3,14 @@ set -eE
 
 ${repr_logging}
 
+${repr_misc}
+
 ${repr_VITRUM_SERVER}
 ${repr_VITRUM_CA_CERT}
-${repr_VITRUM_HOSTS_ENTRIES}
 ${repr_VITRUM_WEBHOOK_CERT_B64}
 ${repr_VITRUM_WEBHOOK_KEY_B64}
 ${repr_VITRUM_CA_INSTALLER_YAML}
 ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_INSTALL_CA}
-${repr_VITRUM_COREDNS_PATCH}
 ${repr_VITRUM_WEBHOOK_NGINX_CONF}
 ${repr_VITRUM_WEBHOOK_NJS}
 ${repr_VITRUM_WEBHOOK_YAML}
@@ -75,33 +75,41 @@ kubectl -n vitrum-system create configmap vitrum-ca \
     --from-literal=VitrumCA.pem="$VITRUM_CA_CERT" \
     --dry-run=client -o yaml | kubectl apply -f -
 
-# --- 3. CoreDNS hosts ConfigMap ---
-log_info "Creating vitrum-coredns-hosts ConfigMap"
-kubectl -n kube-system create configmap vitrum-coredns-hosts \
-    --from-literal=vitrum-hosts="$VITRUM_HOSTS_ENTRIES" \
-    --dry-run=client -o yaml | kubectl apply -f -
+# --- 3. Patch CoreDNS to forward via Vitrum server ---
+log_info "Patching CoreDNS to use Vitrum DNS at $VITRUM_SERVER"
 
-# --- 4. Patch CoreDNS Corefile ---
-log_info "Patching CoreDNS Corefile"
-COREDNS_CM=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')
+corefile=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')
 
-if echo "$COREDNS_CM" | grep -q '# VITRUM_SECTION_START'; then
-    log_info "CoreDNS already patched, skipping"
+if grep -q "forward.*$VITRUM_SERVER" <<<"$corefile"; then
+    log_info "CoreDNS already forwards to $VITRUM_SERVER, skipping"
+elif grep -q '# ADDED BY VITRUM:' <<<"$corefile"; then
+    # Another Vitrum server was previously integrated — refuse to overwrite
+    prev_server=$(grep -oP '# ADDED BY VITRUM: \K\S+' <<<"$corefile" | head -1)
+    log_fatal "Detected another Vitrum server ($prev_server) in CoreDNS forward block."
+    log_fatal "Please run segregate_k8s first: curl -sS http://$prev_server/segregate_k8s | bash"
+    exit 1
 else
-    PATCHED_COREFILE=$(echo "$COREDNS_CM" | sed '/^\s*kubernetes /i\
-    # VITRUM_SECTION_START\
-    hosts /etc/coredns/custom/vitrum-hosts {\
-        fallthrough\
-    }\
-    # VITRUM_SECTION_END')
-    kubectl -n kube-system patch configmap coredns --type merge \
-        -p "{\"data\":{\"Corefile\":$(echo "$PATCHED_COREFILE" | jq -Rs .)}}"
-    log_info "CoreDNS Corefile patched"
-fi
+    forward_block=""
+    coredns_config_cut_plugin_block forward corefile forward_block
 
-# --- 5. Patch CoreDNS Deployment to mount hosts file ---
-log_info "Patching CoreDNS Deployment"
-kubectl -n kube-system patch deployment coredns --type=strategic -p "$VITRUM_COREDNS_PATCH"
+    if [[ -n "$forward_block" ]]; then
+        # Existing forward — prepend VITRUM_SERVER to server list
+        forward_block=$(sed -r "s|(forward +[^ ]+ +)(.*)$|\1$VITRUM_SERVER \2 # ADDED BY VITRUM: $VITRUM_SERVER|" <<<"$forward_block")
+    else
+        # No forward — create a new block
+        forward_block="    forward . $VITRUM_SERVER {
+    }"
+    fi
+
+    coredns_config_plugin_block_insert_option forward_block failover SERVFAIL
+    coredns_config_plugin_block_insert_option forward_block policy sequential
+
+    coredns_config_paste_plugin_block corefile "$forward_block"
+
+    kubectl -n kube-system patch configmap coredns --type merge \
+        -p "{\"data\":{\"Corefile\":$(jq -Rs . <<<"$corefile")}}"
+    log_info "CoreDNS Corefile patched with forward to $VITRUM_SERVER"
+fi
 
 # --- 6. Restart CoreDNS ---
 log_info "Restarting CoreDNS"
@@ -146,6 +154,12 @@ if [ -n "$INJECT_MODE" ]; then
     log_info "Waiting for webhook deployment"
     kubectl -n vitrum-system rollout status deployment/vitrum-webhook --timeout=5m
 fi
+
+# Download segregate_k8s script for offline use
+log_info "Downloading segregate_k8s script"
+curl -sS "http://${VITRUM_SERVER}/segregate_k8s" -o /usr/local/share/vitrum/bin/segregate_k8s.sh 2>/dev/null \
+    && chmod +x /usr/local/share/vitrum/bin/segregate_k8s.sh \
+    || log_warn "Could not download segregate_k8s script"
 
 log_notify "Vitrum k8s integration complete (server: $VITRUM_SERVER)"
 log_info "

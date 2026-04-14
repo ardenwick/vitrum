@@ -28,7 +28,7 @@ function deploy_nginx_container() {
     local port_args=""
     for port in $all_ports; do
         if ! ss -tlnp | grep -q ":${port} "; then
-            port_args+=" -p ${port}:${port}"
+            port_args+=" -p ${MY_IP}:${port}:${port}"
         else
             log_warn "Port ${port} already in use, skipping"
         fi
@@ -66,18 +66,20 @@ install_ca "$(cat "$BASE/ca/VitrumCA.pem")"
 
 source "$mydir/nginx.sh"
 generate_nginx_config "$domains" "$nexus_proxied_url_pairs"
+deploy_nginx_container "$nexus_proxied_url_pairs"
+
+source "$mydir/dns.sh"
+PUBLIC_DNS=${PUBLIC_DNS:-true} setup_public_dns
+
+log_notify "Vitrum WWW server setup complete"
 
 source "$mydir/client.sh"
 generate_integrate_client_script "$domains"
 generate_segregate_client_script
+
 generate_integrate_win_script "$domains"
 generate_segregate_win_script
 
 source "$mydir/k8s.sh"
 generate_integrate_k8s_script "$domains"
 generate_segregate_k8s_script
-
-deploy_nginx_container "$nexus_proxied_url_pairs"
-DOCKER_DNS=true setup_docker_dns
-
-log_notify "Vitrum WWW server setup complete"
