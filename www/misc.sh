@@ -14,7 +14,8 @@ source "$wwwdir/logging.sh"
 
 function setup_stacktrace_trap()
 {
-    _stacktrace() {
+    _stacktrace() {(
+        set +x;
         local exit_code=$?
         log_error "Command failed with exit code ${exit_code}"
         log_error "Stack trace (most recent call last):"
@@ -22,7 +23,7 @@ function setup_stacktrace_trap()
         for (( i=${#FUNCNAME[@]}-1; i>=1; i-- )); do
             log_error "  ${BASH_SOURCE[$i]}:${BASH_LINENO[$i-1]} in ${FUNCNAME[$i]}()"
         done
-    }
+    )}
     trap '_stacktrace' ERR
 }
 
@@ -152,6 +153,42 @@ function coredns_config_plugin_block_insert_option()
     eval "$var_block=\${_block}"
 }
 
+# Rewrite a URL through nexus-proxied-urls.txt prefix substitution.
+# E.g. https://github.com/foo/bar → http://mirrors.sangfor.org/nexus/repository/github/foo/bar
+# Returns the original URL unchanged if no mapping matches (or if mapping file is unavailable).
+function rewrite_url()
+{
+    local url="$1"
+    if ! declare -p wwwdir &>/dev/null; then
+        echo "$url"
+        return
+    fi
+    local pairs
+    pairs=$(load_nexus_proxied_url_pairs 2>/dev/null) || { echo "$url"; return; }
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ -z "$line" ]] && continue
+        local original=$(echo "$line" | awk '{print $1}')
+        if [[ "$url" == "$original"* ]]; then
+            local nexus=$(echo "$line" | awk '{print $2}')
+            echo "${nexus}${url#${original}}"
+            return
+        fi
+    done <<< "$pairs"
+    echo "$url"
+}
+
+function fetch_url()
+{
+    local url=$1 dest=$2 chmod=$3
+    url=$(rewrite_url "$url")
+    if command -v wget &>/dev/null; then
+        wget -q -O "$dest" "$url"
+    else
+        curl -sSfL -o "$dest" "$url"
+    fi
+    [ -z "$chmod" ] || chmod $chmod "$dest"
+}
+
 function load_nexus_proxied_url_pairs()
 {
     # remove commented lines
@@ -223,5 +260,38 @@ function install_git_wrapper()
     fi
 }
 
+# --- Helper: create and start a systemd service ---
+function install_systemd_service()
+{
+    local name="$1"
+    local content="$2"
+
+    echo "$content" > "/etc/systemd/system/${name}.service"
+    (
+        set -x
+        systemctl daemon-reload
+        systemctl enable "$name"
+        systemctl start "$name"
+    )
+}
+
+# --- Helper: stop and remove a systemd service ---
+function remove_systemd_service()
+{
+    local name=$1 reload=${2:-'true'}
+
+    if [ -f "/etc/systemd/system/${name}.service" ]; then
+        (
+            set -x
+            systemctl stop "$name" 2>/dev/null || true
+            systemctl disable "$name" 2>/dev/null || true
+            rm -f "/etc/systemd/system/${name}.service"
+        )
+        if [ $reload == true ]; then
+            systemctl daemon-reload
+        fi
+    fi
+}
+
 declare -gx repr_logging=$(tail -n +2 "$wwwdir/logging.sh")
-declare -gx repr_misc=$(declare -f setup_stacktrace_trap unindent docker_bridge_ip add_vitrum_section del_vitrum_section has_vitrum_section coredns_config_cut_plugin_block coredns_config_paste_plugin_block coredns_config_plugin_block_insert_option generate_ip_host_pairs update_etc_hosts install_git_wrapper)
+declare -gx repr_misc=$(declare -f setup_stacktrace_trap unindent docker_bridge_ip rewrite_url fetch_url add_vitrum_section del_vitrum_section has_vitrum_section coredns_config_cut_plugin_block coredns_config_paste_plugin_block coredns_config_plugin_block_insert_option generate_ip_host_pairs update_etc_hosts install_git_wrapper install_systemd_service remove_systemd_service)

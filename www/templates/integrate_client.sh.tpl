@@ -35,8 +35,13 @@ echo "$VITRUM_CA_CERT" > /etc/vitrum/VitrumCA.crt
 log_info "Installing git wrapper"
 install_git_wrapper "/usr/local/share/vitrum/bin" "$VITRUM_GIT_WRAPPER"
 
-del_vitrum_section /etc/hosts '###'
-del_vitrum_section /etc/resolv.conf '###'
+if (! command -v systemctl >/dev/null 2>&1) || (! systemctl list-unit-files | grep -wq vitrum-coredns-public); then
+    # server + client side on the same machine.
+    del_vitrum_section /etc/hosts '###'
+fi
+if [ -f /etc/resolv.conf ]; then # Git Bash
+    del_vitrum_section /etc/resolv.conf '###'
+fi
 if [[ "$USE_DNS" == true ]]; then
     setup_local_dns
 else

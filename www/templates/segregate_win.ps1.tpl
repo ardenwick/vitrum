@@ -9,6 +9,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 
 $VitrumDir = 'C:\Program Files\vitrum'
 $VitrumBin = 'C:\Program Files\vitrum\bin'
+$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 
 # --- 1. Remove CA certificate ---
 Write-Host '[Vitrum] Removing VitrumCA from Windows certificate store'
@@ -21,18 +22,14 @@ if ($LASTEXITCODE -eq 0) {
 
 # --- 2. Remove Vitrum entries from hosts file and DNS ---
 Write-Host '[Vitrum] Restoring hosts file and DNS settings'
-$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
-$startMarker = '### VITRUM SECTION BEGIN'
-$endMarker = '### VITRUM SECTION END'
-
-$content = Get-Content $hostsPath -Raw -ErrorAction SilentlyContinue
+$content = Get-Content $hostsPath -Raw
 if ($content) {
-    $content = $content -replace "(?ms)$([regex]::Escape($startMarker)).*?$([regex]::Escape($endMarker))\r?\n?", ''
-    Set-Content $hostsPath $content -NoNewline
+    $newContent = $content -replace "(?ms)### VITRUM SECTION BEGIN.*?### VITRUM SECTION END\r?\n?", ''
+    Set-Content $hostsPath $newContent -NoNewline
 }
 
 Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
-    $dns = (Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses
+    $dns = @((Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses)
     $cleaned = @($dns | Where-Object { $_ -ne '${VITRUM_SERVER}' })
     if ($cleaned.Count -ne $dns.Count) {
         if ($cleaned.Count -gt 0) {

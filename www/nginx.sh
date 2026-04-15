@@ -73,7 +73,7 @@ function build_domain_server_blocks()
 
     for domain in $domains; do
         local clean_domain="${domain%%:*}"
-        local cert_dir="/etc/nginx/certs/domains/$clean_domain"
+        local cert_dir="$BASE/certs/domains/$clean_domain"
         if [[ -f "$BASE/certs/domains/$clean_domain/server.crt" ]]; then
             cat <<BLOCK
 
@@ -84,7 +84,7 @@ ${extra_listen}
     server_name ${clean_domain};
     ssl_certificate     ${cert_dir}/server.crt;
     ssl_certificate_key ${cert_dir}/server.key;
-    include /etc/nginx/vitrum-common.conf;
+    include /etc/vitrum/nginx/vitrum-common.conf;
 }
 BLOCK
         fi
@@ -97,7 +97,8 @@ function generate_nginx_config()
     local nexus_proxied_url_pairs="$2"
 
     log_notify "Generating Nginx configuration"
-    mkdir -p "$BASE/nginx_conf/"
+    local conf_dir="/etc/vitrum/nginx"
+    mkdir -p "$conf_dir" "${BASE}/nginx"
 
     # Extra ports from original URLs
     local extra_ports=$(echo "$nexus_proxied_url_pairs" | awk '{print $1}' \
@@ -113,7 +114,7 @@ function generate_nginx_config()
     declare -x RESOLVER=$(awk '/^nameserver/{print $2; exit}' /run/systemd/resolve/resolv.conf 2>/dev/null \
             || awk '/^nameserver/{print $2; exit}' /etc/resolv.conf)
 
-    envsubst '${BASE} ${RESOLVER}' > "$BASE/nginx_conf/vitrum-common.conf" <<'COMMON_EOF'
+    envsubst '${BASE} ${RESOLVER}' > "$conf_dir/vitrum-common.conf" <<'COMMON_EOF'
 server_name_in_redirect off;
 port_in_redirect off;
 index NO_SUCH_FILE;
@@ -162,6 +163,11 @@ location = /segregate_win {
     default_type text/plain;
 }
 
+location = /bin/coredns {
+    alias ${BASE}/bin/coredns;
+    default_type application/octet-stream;
+}
+
 location / {
     if ($nexus_backend != "") {
         proxy_pass $nexus_backend;
@@ -180,8 +186,8 @@ location = /404.html {
     return 404 "[Vitrum] File not found in local file system: $host$request_uri\n";
 }
 
-error_log  /var/log/nginx/repo_error.log notice;
-access_log /var/log/nginx/repo_access.log;
+error_log  ${BASE}/nginx/repo_error.log notice;
+access_log ${BASE}/nginx/repo_access.log;
 COMMON_EOF
 
     # Assemble main config
@@ -191,7 +197,7 @@ COMMON_EOF
     domain_blocks=$(build_domain_server_blocks "$domains" "$extra_listen")
 
     declare -x sorted_entries domain_blocks extra_listen
-    envsubst '${sorted_entries} ${domain_blocks} ${extra_listen}' > "$BASE/nginx_conf/default.conf" <<'NGINX_EOF'
+    envsubst '${BASE} ${sorted_entries} ${domain_blocks} ${extra_listen}' > "$conf_dir/default.conf" <<'NGINX_EOF'
 # Auto-generated — do not edit manually
 
 server_names_hash_bucket_size 128;
@@ -214,12 +220,27 @@ server {
     listen 443 ssl default_server;
 ${extra_listen}
     server_name _;
-    ssl_certificate     /etc/nginx/certs/server.crt;
-    ssl_certificate_key /etc/nginx/certs/server.key;
-    include /etc/nginx/vitrum-common.conf;
+    ssl_certificate     ${BASE}/certs/server.crt;
+    ssl_certificate_key ${BASE}/certs/server.key;
+    include /etc/vitrum/nginx/vitrum-common.conf;
 }
 NGINX_EOF
 
     local entry_count=$(echo "$sorted_entries" | grep -c '~^' || true)
     log_info "Generated Nginx config with ${entry_count} proxy map entries"
+
+    # Top-level nginx.conf
+    cat > "$conf_dir/nginx.conf" <<NGINX_CONF
+# Auto-generated — do not edit manually
+worker_processes auto;
+pid /run/vitrum-nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/vitrum/nginx/default.conf;
+}
+NGINX_CONF
 }

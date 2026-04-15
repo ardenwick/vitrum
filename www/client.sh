@@ -36,7 +36,7 @@ function generate_integrate_client_script()
     log_info "Generated client integrate script at ${script_file}"
     log_info "Clients can integrate with:            ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | bash"
     log_info "  without DNS (static hosts):          ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | USE_DNS=false bash"
-    log_info "Windows (Git Bash) can integrate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | ASSUME_ROOT=true bash"
+    log_info "Windows (Git Bash) can integrate with: ${BOLD}${UNDERLINE}curl -sS http://${MY_IP}/integrate | ASSUME_ROOT=true USE_DNS=false bash"
 }
 
 function generate_segregate_client_script()

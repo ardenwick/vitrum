@@ -1,4 +1,44 @@
 
+# --- Download CoreDNS binary (server-side only) ---
+COREDNS_VERSION=${COREDNS_VERSION:-1.14.2}
+
+function download_coredns_binary()
+{
+    local dest_dir="$1"
+
+    mkdir -p "$dest_dir"
+    local binary="$dest_dir/coredns"
+
+    # Skip if already correct version
+    if [[ -x "$binary" ]] && "$binary" -version 2>/dev/null | grep -qF "CoreDNS-$COREDNS_VERSION"; then
+        log_info "CoreDNS $COREDNS_VERSION already installed at $binary"
+        return 0
+    fi
+
+    # Detect architecture
+    local arch
+    case "$(uname -m)" in
+        x86_64)  arch=amd64 ;;
+        aarch64) arch=arm64 ;;
+        *)       log_fatal "Unsupported architecture: $(uname -m)"; return 1 ;;
+    esac
+
+    local url="https://github.com/coredns/coredns/releases/download/v${COREDNS_VERSION}/coredns_${COREDNS_VERSION}_linux_${arch}.tgz"
+    local tmpdir
+    tmpdir=$(mktemp -d)
+
+    log_info "Downloading CoreDNS $COREDNS_VERSION from $url"
+
+    fetch_url "$url" "$tmpdir/coredns.tgz"
+    tar xzf "$tmpdir/coredns.tgz" -C "$tmpdir"
+    mv "$tmpdir/coredns" "$binary"
+    chmod +x "$binary"
+
+    rm -rf "$tmpdir"
+
+    log_info "CoreDNS $COREDNS_VERSION installed at $binary"
+}
+
 # --- Server-side: public CoreDNS on $MY_IP:53 ---
 # Resolves only domains in /etc/hosts, returns SERVFAIL for unknown.
 # Called from setup_www.sh with PUBLIC_DNS=true.
@@ -8,8 +48,9 @@ function setup_public_dns()
         return
     fi
 
-    if ! command -v docker &>/dev/null || [ ! -S /var/run/docker.sock ]; then
-        log_warn "PUBLIC_DNS=true but Docker not found, skipping"
+    local coredns_bin="$BASE/bin/coredns"
+    if [[ ! -x "$coredns_bin" ]]; then
+        log_warn "PUBLIC_DNS=true but CoreDNS binary not found at $coredns_bin, skipping"
         return 1
     fi
 
@@ -31,20 +72,27 @@ function setup_public_dns()
         }
     " > "$conf_dir/Corefile-public-restricted"
 
-    (
-        set -x
-        docker rm -f vitrum-coredns-public-restricted 2>/dev/null || true
-        docker run --detach --name vitrum-coredns-public-restricted --restart always \
-            --network=host \
-            -v /etc/hosts:/etc/hosts:ro \
-            -v "$conf_dir/Corefile-public-restricted:/etc/coredns/Corefile:ro" \
-            coredns/coredns:latest -conf /etc/coredns/Corefile
-    )
+    remove_systemd_service vitrum-coredns-public false
+
+    install_systemd_service vitrum-coredns-public "
+[Unit]
+Description=Vitrum CoreDNS Public (restricted)
+After=network.target
+
+[Service]
+ExecStart=$coredns_bin -conf $conf_dir/Corefile-public-restricted
+WorkingDirectory=$(dirname "$coredns_bin")
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+"
 
     log_info "Public restricted CoreDNS running on $MY_IP:53"
 }
 
-# --- Client-side: local CoreDNS on docker0 bridge ---
+# --- Client-side: local CoreDNS ---
 # Forwards to $VITRUM_SERVER:53 first (sequential), then upstream DNS.
 function setup_local_coredns()
 {
@@ -52,18 +100,27 @@ function setup_local_coredns()
         return
     fi
 
-    if ! command -v docker &>/dev/null || [ ! -S /var/run/docker.sock ]; then
-        log_warn "USE_DNS=true but Docker not found, skipping"
-        return
+    # Choose bind address: docker bridge IP if Docker is present (containers need reachable DNS),
+    # otherwise 127.0.0.2 (avoids conflict with systemd-resolved on 127.0.0.53).
+    local bind_ip
+    if command -v docker &>/dev/null; then
+        bind_ip=$(docker_bridge_ip 2>/dev/null) || true
+    fi
+    if [[ -z "$bind_ip" ]]; then
+        bind_ip="127.0.0.2"
     fi
 
-    local docker_ip
-    docker_ip=$(docker_bridge_ip) || {
-        log_warn "docker0 bridge not found, skipping Docker DNS setup"
-        return
-    }
+    # Download CoreDNS binary from Vitrum server
+    local coredns_bin="/usr/local/share/vitrum/bin/coredns"
+    mkdir -p "$(dirname "$coredns_bin")"
 
-    log_info "Setting up local CoreDNS on $docker_ip:53"
+    if [[ ! -x "$coredns_bin" ]]; then
+        log_info "Downloading CoreDNS binary from Vitrum server"
+        fetch_url "http://${VITRUM_SERVER}/bin/coredns" "$coredns_bin" +x \
+            || { log_warn "Failed to download CoreDNS binary, skipping DNS setup"; return 1; }
+    fi
+
+    log_info "Setting up local CoreDNS on $bind_ip:53"
 
     # Detect upstream DNS servers
     local upstream
@@ -78,7 +135,7 @@ function setup_local_coredns()
         upstream=$DEFAULT_UPSTREAM_DNS
         log_warn "No upstream DNS found, falling back to $upstream"
     fi
-    upstream=$(echo -n $upstream | awk -vRS=' ' -vORS=' ' "\$0 !=\"$docker_ip\" {print}")
+    upstream=$(echo -n $upstream | awk -vRS=' ' -vORS=' ' "\$0 !=\"$bind_ip\" {print}")
 
     local conf_dir="/etc/vitrum/coredns"
     mkdir -p "$conf_dir"
@@ -86,7 +143,7 @@ function setup_local_coredns()
     # Client Corefile: try Vitrum server first, then upstream
     unindent "
         .:53 {
-            bind $docker_ip
+            bind $bind_ip
             log
             errors
             forward . $VITRUM_SERVER $upstream {
@@ -96,56 +153,65 @@ function setup_local_coredns()
         }
     " > "$conf_dir/Corefile-local"
 
-    (
-        set -x
-        docker rm -f vitrum-coredns-local 2>/dev/null || true
-        docker run --detach --name vitrum-coredns-local --restart always \
-            --network=host \
-            -v "$conf_dir/Corefile-local:/etc/coredns/Corefile:ro" \
-            coredns/coredns:latest -conf /etc/coredns/Corefile
-    )
+    remove_systemd_service vitrum-coredns-local false
 
-    log_info "Local CoreDNS running on $docker_ip:53 (forwards to $VITRUM_SERVER then $upstream)"
+    install_systemd_service vitrum-coredns-local "
+[Unit]
+Description=Vitrum CoreDNS Local
+After=network.target
+
+[Service]
+ExecStart=$coredns_bin -conf $conf_dir/Corefile-local
+WorkingDirectory=$(dirname "$coredns_bin")
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+"
+
+    log_info "Local CoreDNS running on $bind_ip:53 (forwards to $VITRUM_SERVER then $upstream)"
 }
 
 function setup_local_dns()
 {
-    if ! command -v docker &>/dev/null || [ ! -S /var/run/docker.sock ]; then
-        log_warn "Not found Docker, skipping local DNS setup"
-        return
+    log_info "Setting up to use Vitrum DNS (only for resolving domain names proxied by Vitrum) at $VITRUM_SERVER"
+    setup_local_coredns || return
+
+    # Use same bind address logic as setup_local_coredns
+    local bind_ip
+    if command -v docker &>/dev/null; then
+        bind_ip=$(docker_bridge_ip 2>/dev/null) || true
+    fi
+    if [[ -z "$bind_ip" ]]; then
+        bind_ip="127.0.0.2"
     fi
 
-    log_info "Setting up to use Vitrum DNS (only for resolving domain names proxied by Vitrum) at $VITRUM_SERVER"
-    setup_local_coredns;
-
-    # Prepend Vitrum server as first nameserver, keep existing as fallback (when vitrum server is down)
-    local docker_ip
-    docker_ip=$(docker_bridge_ip)
+    # Prepend Vitrum DNS server as first nameserver, keep existing as fallback (when vitrum server is down)
+    local content
     content=$(
         echo "# Added by /integrate (USE_DNS=true)"
-        echo "nameserver $docker_ip"
+        echo "nameserver $bind_ip"
     )
     del_vitrum_section '/etc/resolv.conf' '###'
     add_vitrum_section '/etc/resolv.conf' '###' "$content" true true
 }
 
-# Undo client-side DNS: remove local CoreDNS container and restore resolv.conf.
+# Undo client-side DNS: remove CoreDNS service and restore resolv.conf.
 function teardown_local_dns()
 {
-    if command -v docker &>/dev/null && docker inspect vitrum-coredns-local &>/dev/null 2>&1; then
-        docker rm -f vitrum-coredns-local 2>/dev/null || true
-    fi
+    remove_systemd_service vitrum-coredns-local
+
+    rm -f /usr/local/share/vitrum/bin/coredns
 
     del_vitrum_section '/etc/resolv.conf' '###' 2>/dev/null || true
     rm -rf /etc/vitrum/coredns
 }
 
-# Undo server-side DNS: remove public CoreDNS container.
+# Undo server-side DNS: remove public CoreDNS service.
 function teardown_public_dns()
 {
-    if command -v docker &>/dev/null && docker inspect vitrum-coredns-public-restricted &>/dev/null 2>&1; then
-        docker rm -f vitrum-coredns-public-restricted 2>/dev/null || true
-    fi
+    remove_systemd_service vitrum-coredns-public
 
     rm -f /etc/vitrum/coredns/Corefile-public-restricted
 }

@@ -1,8 +1,8 @@
-# Vitrum — 隔离网络透明镜像系统
+# Vitrum — 隔离网络透明镜像服务
 
 Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持和 Nginx 反向代理，实现对 GitHub、PyPI、Maven、npm、Docker Registry 等软件源的透明访问，提供近似直连互联网的开发体验。
 
-> **Vitrum**（拉丁语"玻璃"）— 透明，但隔离内外。
+> **Vitrum**（拉丁语"玻璃"）— 取中文意象“玻璃房”。
 
 
 ## 工作原理
@@ -32,7 +32,7 @@ Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持�
 # 完整安装（git wrapper + WWW 服务）
 ./setup_vitrum.sh
 
-# 仅 WWW 服务（SSL 证书、/etc/hosts、Nginx 容器）
+# 仅 WWW 服务（SSL 证书、/etc/hosts、Nginx + CoreDNS）
 ./www/setup_www.sh
 ```
 
@@ -64,11 +64,14 @@ iex (curl http://<server-ip>/segregate_win).Content
 & 'C:\Program Files\vitrum\bin\segregate_win.ps1'
 ```
 
+> **提示：** 如果执行 `/integrate` 时未检测到 Docker，CoreDNS 会绑定到 `127.0.0.2`，该地址无法被 Docker 容器访问。安装 Docker 后，再次执行 `/integrate` 可将 CoreDNS 重新绑定到 docker0 网桥 IP，以使新创建的容器也能自动使用 Vitrum DNS。
+
+
 如果使用 Git for Windows，在 Git Bash 中执行：
 
 ```bash
 # 安装
-curl -sS http://<server-ip>/integrate | ASSUME_ROOT=true bash
+curl -sS http://<server-ip>/integrate | ASSUME_ROOT=true USE_DNS=false bash
 
 # 卸载
 curl -sS http://<server-ip>/segregate | ASSUME_ROOT=true bash
@@ -84,14 +87,6 @@ docker run -v /etc/vitrum/VitrumCA.crt:/etc/vitrum/VitrumCA.crt:ro ...
 
 容器内初始化 CA 信任（根据基础镜像选择）：
 
-如果镜像内 _没有_ `update-ca-certificates` / `update-ca-trust` 工具：
-```bash
-# Debian/Ubuntu/Alpine
-cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-certificates.crt
-# RHEL/CentOS
-cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-bundle.crt
-```
-
 如果镜像内 _有_ `update-ca-certificates` / `update-ca-trust` 工具：
 ```bash
 # Debian/Ubuntu/Alpine
@@ -101,10 +96,12 @@ cp /etc/vitrum/VitrumCA.crt /usr/local/share/ca-certificates/VitrumCA.crt && upd
 cp /etc/vitrum/VitrumCA.crt /etc/pki/ca-trust/source/anchors/VitrumCA.crt && update-ca-trust
 ```
 
-如需 DNS 解析（使 Docker 容器透明访问 Vitrum 代理），可在执行 `/integrate` 时禁用 DNS 模式：
-
+如果镜像内 _没有_ `update-ca-certificates` / `update-ca-trust` 工具：
 ```bash
-curl -sS http://<server-ip>/integrate | USE_DNS=false bash  # 改用 /etc/hosts 静态域名条目
+# Debian/Ubuntu/Alpine
+cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-certificates.crt
+# RHEL/CentOS
+cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-bundle.crt
 ```
 
 ### Kubernetes 集群接入
@@ -115,10 +112,10 @@ curl -sS http://<server-ip>/integrate | USE_DNS=false bash  # 改用 /etc/hosts 
 # 仅 DNS 劫持 + 节点 CA 安装
 curl -sS http://<server-ip>/integrate_k8s | bash
 
-# 仅注入带 vitrum.io/inject-ca=true 标签的 Pod
+# 仅注入带 vitrum.io/inject-ca=true 标签的新 Pod
 curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=labeled bash
 
-# 自动注入 CA 到所有 Pod
+# 自动注入 CA 到所有新 Pod
 curl -sS http://<server-ip>/integrate_k8s | INJECT_MODE=all bash
 
 # 卸载（在线）
@@ -185,7 +182,9 @@ vitrum/
 | CA 根证书 | `/data/vitrum/ca/VitrumCA.pem`（100 年有效期，重复执行 ./setup_www.sh 会保留已有文件） |
 | 各域名证书 | `/data/vitrum/certs/domains/<domain>/server.{key,crt}` |
 | 共享 SAN 回退证书 | `/data/vitrum/certs/server.{key,crt}`（通配符合并的 SAN） |
-| Nginx | Docker 容器 `internal-nginx-www`，监听 80/443 端口 |
+| Nginx | systemd 服务 `vitrum-nginx`，配置在 `/etc/vitrum/nginx/`，二进制 `/data/vitrum/bin/nginx` |
+| CoreDNS（服务端） | systemd 服务 `vitrum-coredns-public`，配置 `/etc/vitrum/coredns/Corefile-public-restricted` |
+| CoreDNS（客户端） | systemd 服务 `vitrum-coredns-local`，二进制 `/usr/local/share/vitrum/bin/coredns` |
 | 内部镜像地址 | `mirrors.sangfor.org`、`mirrors.sangfor.com` |
 
 ### Kubernetes 资源
@@ -203,4 +202,4 @@ vitrum/
 
 ## 技术栈
 
-纯 Bash/Shell。外部依赖：OpenSSL、Nginx、Docker、jq、wget/curl、envsubst。
+纯 Bash/Shell。外部依赖：OpenSSL、jq、wget/curl、envsubst。CoreDNS 和 Nginx 由脚本自动下载二进制文件。

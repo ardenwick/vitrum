@@ -157,8 +157,7 @@ fi
 
 # Download segregate_k8s script for offline use
 log_info "Downloading segregate_k8s script"
-curl -sS "http://${VITRUM_SERVER}/segregate_k8s" -o /usr/local/share/vitrum/bin/segregate_k8s.sh 2>/dev/null \
-    && chmod +x /usr/local/share/vitrum/bin/segregate_k8s.sh \
+fetch_url "http://${VITRUM_SERVER}/segregate_k8s" /usr/local/share/vitrum/bin/segregate_k8s.sh +x \
     || log_warn "Could not download segregate_k8s script"
 
 log_notify "Vitrum k8s integration complete (server: $VITRUM_SERVER)"

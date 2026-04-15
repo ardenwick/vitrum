@@ -6,10 +6,19 @@ $ErrorActionPreference = 'Stop'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Error 'Must run as Administrator'; exit 1
 }
+if ([string]::IsNullOrEmpty($env:USE_DNS)) {
+    $env:USE_DNS = 'true'
+}
 
 $VitrumServer = '${VITRUM_SERVER}'
 $VitrumDir = 'C:\Program Files\vitrum'
 $VitrumBin = 'C:\Program Files\vitrum\bin'
+$hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+
+function Read-HostsFileClean {
+    $content = Get-Content $hostsPath -Raw
+    $content -replace "(?ms)### VITRUM SECTION BEGIN.*?### VITRUM SECTION END\r?\n?", ''
+}
 
 # --- 1. Install CA certificate ---
 Write-Host '[Vitrum] Installing VitrumCA into Windows certificate store'
@@ -23,28 +32,33 @@ Remove-Item $tmpCa
 # --- 2. Update hosts file or DNS ---
 if ($env:USE_DNS -eq 'true') {
     Write-Host '[Vitrum] Configuring DNS to use Vitrum server at ${VITRUM_SERVER}'
+    # Clean hosts file of any previous Vitrum section
+    $newContent = Read-HostsFileClean
+    if ($newContent -ne (Get-Content $hostsPath -Raw)) {
+        Set-Content $hostsPath $newContent -NoNewline
+    }
     Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
-        $dns = (Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses
+        $dns = @((Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses)
         if ($dns -notcontains '${VITRUM_SERVER}') {
-            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses (@('${VITRUM_SERVER}') + $dns)
+            # Setting DNS manually overrides DHCP-provided DNS (IP still via DHCP)
+            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses (@('${VITRUM_SERVER}') + @($dns[0]))
+
+            $removed = @($dns | Select-Object -Skip 1)
+            if ($removed.Count -gt 0) {
+                Write-Host "[Vitrum] Removed excess DNS servers: $($removed -join ', ')"
+            }
         }
     }
 } else {
     Write-Host '[Vitrum] Updating hosts file'
-    $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
-    $startMarker = '### VITRUM SECTION BEGIN'
-    $endMarker = '### VITRUM SECTION END'
-
-    $content = Get-Content $hostsPath -Raw -ErrorAction SilentlyContinue
-    if (-not $content) { $content = '' }
-    $content = $content -replace "(?ms)$([regex]::Escape($startMarker)).*?$([regex]::Escape($endMarker))\r?\n?", ''
+    $newContent = Read-HostsFileClean
 
     $entries = @'
 ${VITRUM_HOSTS_ENTRIES}
 '@
 
-    $content = $content.TrimEnd() + "`r`n" + $startMarker + "`r`n" + $entries.Trim() + "`r`n" + $endMarker + "`r`n"
-    Set-Content $hostsPath $content -NoNewline
+    $newContent = $newContent.TrimEnd() + "`r`n" + '### VITRUM SECTION BEGIN' + "`r`n" + $entries.Trim() + "`r`n" + '### VITRUM SECTION END' + "`r`n"
+    Set-Content $hostsPath $newContent -NoNewline
 }
 
 # --- 3. Install git wrapper ---
@@ -68,7 +82,7 @@ if ($sysPath -notlike "*$VitrumBin*") {
 }
 
 # --- 5. Download segregate script for offline use ---
-$segregateScript = Join-Path $VitrumDir 'bin' 'segregate_win.ps1'
+$segregateScript = Join-Path (Join-Path $VitrumDir 'bin') 'segregate_win.ps1'
 try {
     Invoke-WebRequest -Uri "http://${VITRUM_SERVER}/segregate_win" -OutFile "${segregateScript}" -UseBasicParsing
     Write-Host "[Vitrum] Downloading segregate script ${segregateScript}"

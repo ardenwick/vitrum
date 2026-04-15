@@ -57,13 +57,9 @@ for bashrc in /etc/bash.bashrc /etc/bashrc; do
     fi
 done
 
-if command -v docker &>/dev/null && docker inspect vitrum-coredns-local &>/dev/null 2>&1; then
-    log_info "Removing CoreDNS service container"
-    (
-        set -x;
-        docker rm -f vitrum-coredns-local 2>/dev/null || true
-    )
-fi
+# --- 5. Remove CoreDNS service ---
+remove_systemd_service vitrum-coredns-local
+rm -f /usr/local/share/vitrum/bin/coredns
 
 rm -rf /etc/vitrum
 

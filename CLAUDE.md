@@ -69,7 +69,7 @@ curl -sS http://<server-ip>/segregate | bash
 
 # Client integrate — Windows (Administrator PowerShell + Git Bash)
 iex (curl http://<server-ip>/integrate_win).Content              # PowerShell: hosts, CA, PATH
-curl -sS http://<server-ip>/integrate | ASSUME_ROOT=true bash    # Git Bash: Git-for-Windows CA + git wrapper
+curl -sS http://<server-ip>/integrate | ASSUME_ROOT=true USE_DNS=false bash    # Git Bash: Git-for-Windows CA + git wrapper
 
 # Client segregate — Windows
 iex (curl http://<server-ip>/segregate_win).Content
