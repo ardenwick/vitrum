@@ -8,6 +8,9 @@ ${repr_misc}
 ${repr_VITRUM_CA_INSTALLER_YAML}
 ${repr_VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA}
 
+VITRUM_HOSTS_SECTION_BEGIN='### VITRUM SECTION BEGIN'
+VITRUM_HOSTS_SECTION_END='### VITRUM SECTION END'
+
 # ==============================
 # Kubernetes cluster segregate
 # ==============================
@@ -62,6 +65,7 @@ log_info "Restoring CoreDNS Corefile"
 
 corefile=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}')
 
+# Check for forward plugin additions (v1.13.0+)
 if grep -q '# ADDED BY VITRUM' <<<"$corefile"; then
     forward_block=""
     coredns_config_cut_plugin_block forward corefile forward_block
@@ -83,15 +87,32 @@ if grep -q '# ADDED BY VITRUM' <<<"$corefile"; then
     fi
 
     coredns_config_paste_plugin_block corefile "$forward_block"
-
-    kubectl -n kube-system patch configmap coredns --type merge \
-        -p "{\"data\":{\"Corefile\":$(jq -Rs . <<<"$corefile")}}"
-    log_info "CoreDNS Corefile restored"
-else
-    log_info "CoreDNS not patched by Vitrum, skipping"
+    log_info "Removed forward block additions"
+# Check for hosts plugin section (CoreDNS < v1.13.0)
+elif grep -q "${VITRUM_HOSTS_SECTION_BEGIN}" <<<"$corefile"; then
+    # Remove the hosts plugin section added by integrate
+    corefile=$(sed -r "/${VITRUM_HOSTS_SECTION_BEGIN}/,/${VITRUM_HOSTS_SECTION_END}/d" <<<"$corefile")
+    log_info "Removed hosts plugin section"
 fi
 
-# --- 7. Restart CoreDNS to apply changes ---
+kubectl -n kube-system patch configmap coredns --type merge \
+    -p "{\"data\":{\"Corefile\":$(jq -Rs . <<<"$corefile")}}"
+log_info "CoreDNS Corefile restored"
+
+# --- 7. Restore CoreDNS Deployment (remove volume mounts for older versions) ---
+log_info "Restoring CoreDNS Deployment"
+if kubectl -n kube-system get deployment coredns -o jsonpath='{.spec.template.spec.volumes[*].configMap.name}' 2>/dev/null | grep -q 'vitrum-coredns-hosts'; then
+    # Use kubectl replace (not apply) to force full replacement — apply merges lists back
+    kubectl -n kube-system get deployment coredns -o json | \
+        jq 'del(.spec.template.spec.volumes[] | select(.name == "vitrum-coredns-hosts")) |
+            del(.spec.template.spec.containers[0].volumeMounts[] | select(.name == "vitrum-coredns-hosts"))' | \
+        kubectl replace -f -
+fi
+
+# --- 8. Delete ConfigMap vitrum-coredns-hosts ---
+log_info "Deleting ConfigMap vitrum-coredns-hosts"
+kubectl -n kube-system delete --ignore-not-found=true configmap vitrum-coredns-hosts
+# --- 9. Restart CoreDNS to apply changes ---
 log_info "Restarting CoreDNS to apply changes"
 kubectl -n kube-system rollout restart deployment/coredns
 kubectl -n kube-system rollout status deployment/coredns --timeout=5m

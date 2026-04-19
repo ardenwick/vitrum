@@ -4,6 +4,7 @@
 mydir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 VITRUM_CA_INSTALLER_YAML=$(cat "$mydir/vitrum-ca-installer.yaml")
+VITRUM_COREDNS_PATCH=$(cat "$mydir/vitrum-coredns-patch.json")
 VITRUM_WEBHOOK_NGINX_CONF=$(cat "$mydir/vitrum-webhook-nginx.conf")
 VITRUM_WEBHOOK_NJS=$(cat "$mydir/vitrum-webhook-njs.js")
 VITRUM_WEBHOOK_YAML=$(cat "$mydir/vitrum-webhook.yaml")
@@ -52,6 +53,7 @@ VITRUM_CA_INSTALLER_YAML_SCRIPT_UNINSTALL_CA='
 '
 
 declare -gx repr_VITRUM_CA_INSTALLER_YAML=$(declare -p VITRUM_CA_INSTALLER_YAML)
+declare -gx repr_VITRUM_COREDNS_PATCH=$(declare -p VITRUM_COREDNS_PATCH)
 declare -gx repr_VITRUM_WEBHOOK_NGINX_CONF=$(declare -p VITRUM_WEBHOOK_NGINX_CONF)
 declare -gx repr_VITRUM_WEBHOOK_NJS=$(declare -p VITRUM_WEBHOOK_NJS)
 declare -gx repr_VITRUM_WEBHOOK_YAML=$(declare -p VITRUM_WEBHOOK_YAML)

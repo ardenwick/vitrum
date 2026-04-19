@@ -10,9 +10,6 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-log_info "Configuring git wrapper"
-install_git_wrapper "/usr/local/share/vitrum/bin" "$(cat "$mydir/bin/git")"
-
 log_info "Git wrapper installed"
 
 "$mydir/www/setup_www.sh"

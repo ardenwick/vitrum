@@ -25,12 +25,11 @@ sanitize_path() {
 download_url() {(
     cd www
     local url=$1
-
     # Strip scheme (http:// or https://)
     local clean_url=${url#*://}
-
     # Split into domain and decoded path
     local domain=${clean_url%%/*}
+
     local path
     path=$(urldecode "/${clean_url#*/}")
 

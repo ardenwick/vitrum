@@ -1,0 +1,28 @@
+{
+  "spec": {
+    "template": {
+      "spec": {
+        "volumes": [
+          {
+            "name": "vitrum-coredns-hosts",
+            "configMap": {
+              "name": "vitrum-coredns-hosts"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "coredns",
+            "volumeMounts": [
+              {
+                "name": "vitrum-coredns-hosts",
+                "mountPath": "/etc/coredns/custom",
+                "readOnly": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -202,7 +202,7 @@ location / {
 
 error_page 404 /404.html;
 location = /404.html {
-    return 404 "[Vitrum] File not found in local file system: $host$request_uri\n";
+    return 404 "[Vitrum] File not found in local file system: /$host$request_uri\n";
 }
 
 error_log  ${BASE}/nginx/repo_error.log notice;

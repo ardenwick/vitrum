@@ -57,11 +57,10 @@ function mutate(r) {
 
             var initContainer = {
                 name: "vitrum-ca-init", image: image,
-                command: ["sh", "-c",
+                command: ["sh", "-exc",
                     "cp -rL /etc/ssl/certs/. /vitrum-ssl/; " +
                     "cat /vitrum-ca/VitrumCA.pem >> /vitrum-ssl/ca-certificates.crt; " +
-                    "cat /vitrum-ca/VitrumCA.pem >> /vitrum-ssl/ca-bundle.crt; " +
-                    "true"
+                    "cat /vitrum-ca/VitrumCA.pem >> /vitrum-ssl/ca-bundle.crt; "
                 ],
                 volumeMounts: [
                     {name: "vitrum-ca", mountPath: "/vitrum-ca", readOnly: true},
