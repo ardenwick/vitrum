@@ -75,7 +75,51 @@ function build_domain_server_blocks()
         local clean_domain="${domain%%:*}"
         local cert_dir="$BASE/certs/domains/$clean_domain"
         if [[ -f "$BASE/certs/domains/$clean_domain/server.crt" ]]; then
-            cat <<BLOCK
+            # Special handling for mirrorlist.centos.org
+            if [[ "$clean_domain" == "mirrorlist.centos.org" ]]; then
+                cat <<BLOCK
+
+server {
+    listen 80;
+    listen 443 ssl;
+${extra_listen}
+    server_name ${clean_domain};
+    ssl_certificate     ${cert_dir}/server.crt;
+    ssl_certificate_key ${cert_dir}/server.key;
+    include /etc/vitrum/nginx/vitrum-common.conf;
+
+    # CentOS mirrorlist redirection rules
+    location = / {
+        default_type text/plain;
+
+        # Parse query parameters
+        set \$releasever "";
+        set \$basearch "";
+        set \$repo "";
+
+        if (\$args ~* "release=([^&]+)") {
+            set \$releasever \$1;
+        }
+        if (\$args ~* "arch=([^&]+)") {
+            set \$basearch \$1;
+        }
+        if (\$args ~* "repo=([^&]+)") {
+            set \$repo \$1;
+        }
+
+        # Return appropriate mirror URL based on releasever
+        if (\$releasever = "7") {
+            return 200 "http://mirrors.sangfor.org/nexus/repository/centos-proxy/\$releasever/\$repo/\$basearch/\n";
+        }
+        if (\$releasever = "8") {
+            return 200 "http://mirrors.sangfor.com/nexus/repository/centos-vault/8.5.2111/\$repo/\$basearch/os/\n";
+        }
+        return 200 "";
+    }
+}
+BLOCK
+            else
+                cat <<BLOCK
 
 server {
     listen 80;
@@ -87,6 +131,7 @@ ${extra_listen}
     include /etc/vitrum/nginx/vitrum-common.conf;
 }
 BLOCK
+            fi
         fi
     done
 }
