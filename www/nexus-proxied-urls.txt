@@ -1,12 +1,12 @@
 http://alinode.aliyun.com/dist/new-alinode/	http://mirrors.sangfor.com/nexus/repository/npm-taobao-alinode/
 http://apt.chinaredflag.cn/	http://mirrors.sangfor.com/nexus/repository/chinaredflag/
 http://archive.kylinos.cn/kylin/KYLIN-ALL/	http://mirrors.sangfor.com/nexus/repository/kylin/
-# http://archive.ubuntu.com/ubuntu	http://mirrors.sangfor.com/nexus/repository/archive-ubuntu/
-http://archive.ubuntu.com/ubuntu	https://mirrors.sangfor.com/nexus/repository/ubuntu-aliyun/
+# http://archive.ubuntu.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/archive-ubuntu/
+http://archive.ubuntu.com/ubuntu/	https://mirrors.sangfor.com/nexus/repository/ubuntu-aliyun/
 http://archive2.kylinos.cn/deb/kylin/	http://mirrors.sangfor.com/nexus/repository/kylin-archive2/
 http://archives.fedoraproject.org/pub/archive/epel/	http://mirrors.sangfor.com/nexus/repository/epel-fedora/
 http://conjars.org/repo/	http://mirrors.sangfor.com/nexus/repository/maven-conjars/
-http://cz.archive.ubuntu.com/ubuntu	http://mirrors.sangfor.com/nexus/repository/cz-ubuntu/
+http://cz.archive.ubuntu.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/cz-ubuntu/
 http://deb.debian.org/debian/	http://mirrors.sangfor.com/nexus/repository/debian-proxy/
 http://debuginfo.centos.org/	http://mirrors.sangfor.com/nexus/repository/centos-debuginfo/
 http://dl.rockylinux.org/	http://mirrors.sangfor.org/nexus/repository/rockylinux-dl/
@@ -20,7 +20,8 @@ http://luafr.org/luarocks/	http://mirrors.sangfor.com/nexus/repository/lua/
 http://luarocks.logiceditor.com/rocks	http://mirrors.sangfor.com/nexus/repository/rocks/
 http://mirror.azure.cn/kubernetes/charts-incubator/	http://mirrors.sangfor.com/nexus/repository/helm-kubernetes-charts-incubator/
 http://mirror.azure.cn/kubernetes/charts/	http://mirrors.sangfor.com/nexus/repository/helm-kubernetes-charts/
-http://mirror.centos.org/	http://mirrors.sangfor.org/nexus/repository/centos-org/
+# http://mirror.centos.org/	http://mirrors.sangfor.org/nexus/repository/centos-org/
+http://mirror.centos.org/centos/	http://mirrors.sangfor.com/nexus/repository/centos-proxy/
 http://mirror.isoc.org.il/	http://mirrors.sangfor.com/nexus/repository/isoc-proxy/
 http://mirror.xmission.com/jenkins/	http://mirrors.sangfor.com/nexus/repository/jenkins/
 http://mirrorlist.kylinsec.com.cn:8888/	http://mirrors.sangfor.org/nexus/repository/kylinsec/
@@ -407,3 +408,4 @@ https://www.python.org/ftp/	http://mirrors.sangfor.com/nexus/repository/python-f
 https://ygqygq2.github.io/charts/	http://mirrors.sangfor.org/nexus/repository/ygqygq2-charts/
 https://yum.oracle.com/repo/OracleLinux/OL7/latest/x86_64/	http://mirrors.sangfor.org/nexus/repository/oracle-linuxL7/
 https://zilliztech.github.io/milvus-helm/	http://mirrors.sangfor.org/nexus/repository/milvus-helm/
+https://release-assets.githubusercontent.com/	http://mirrors.sangfor.org/nexus/repository/githubusercontent-release-assets/
