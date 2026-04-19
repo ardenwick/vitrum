@@ -37,7 +37,7 @@ function build_proxy_map_entries()
             ((errors++)); continue
         fi
 
-        local orig_domain=$(echo "$original_url" | sed -re 's|https?://([^/]+).*|\1|')
+        local orig_domain=$(echo "$original_url" | sed -re 's|https?://([^/:]+).*|\1|')
         local orig_path=$(echo "$original_url" | sed -re 's|https?://[^/]+(/.*)$|\1|; t; s|.*||')
         [[ -z "$orig_path" ]] && orig_path="/"
 
