@@ -166,6 +166,25 @@ location = /segregate_win {
 location = /bin/coredns {
     alias ${BASE}/bin/coredns;
     default_type application/octet-stream;
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 6;
+}
+
+location = /bin/coredns.exe {
+    alias ${BASE}/bin/coredns.exe;
+    default_type application/octet-stream;
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 6;
+}
+
+location = /bin/nssm.exe {
+    alias ${BASE}/bin/nssm.exe;
+    default_type application/octet-stream;
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 6;
 }
 
 location / {
@@ -178,7 +197,7 @@ location / {
     autoindex on;
     tcp_nopush on;
     sendfile on;
-    limit_rate 80m;
+    # limit_rate 80m;
 }
 
 error_page 404 /404.html;

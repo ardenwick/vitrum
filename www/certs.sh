@@ -146,11 +146,15 @@ declare -fx generate_domain_cert
 # Usage: init_ca_cert <ca_dir>
 function init_ca_cert()
 {
+    if ! declare -p MY_IP >/dev/null 2>&1; then
+        log_error "Source www/misc.sh first."
+        return 1
+    fi
     local ca_dir="$1" name="$2"
     local ca_key="$ca_dir/VitrumCA.key"
     local ca_csr="$ca_dir/VitrumCA.csr"
     local ca_pem="$ca_dir/VitrumCA.pem"
-    local ca_subj="/C=CN/ST=Guangdong/L=Shenzhen/O=Sangfor/OU=Vitrum/CN=Vitrum Root CA"
+    local ca_subj="/C=CN/ST=Guangdong/L=Shenzhen/O=Sangfor/OU=Vitrum/CN=Vitrum Root CA ($MY_IP)"
 
     openssl genrsa -out "$ca_key" 2048
     openssl req -new -key "$ca_key" -out "$ca_csr" -subj "$ca_subj"

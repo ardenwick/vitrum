@@ -9,7 +9,7 @@ Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持�
 
 当应用程序发出 URL 请求时，按以下顺序处理：
 
-1. **Nexus 代理改写** — URL 前缀匹配 `nexus-proxied-urls.txt` 中的条目时，Nginx 将请求改写并转发至内部 Nexus 镜像
+1. **Nexus 代理改写** — URL 前缀匹配 `nexus-proxied-urls.txt` 中的条目时，Nginx 将请求改写并转发至内网 Nexus 服务器
 2. **本地静态文件** — 无 Nexus 映射时，从 `/data/vitrum/www/` 下按 URL 路径查找对应的静态文件
 3. **404 回退** — 以上均未命中则返回 404
 
@@ -49,6 +49,8 @@ curl -sS http://<server-ip>/segregate | bash
 /usr/local/share/vitrum/bin/segregate.sh
 ```
 
+> **提示：** 如果执行 `/integrate` 时未检测到 Docker，CoreDNS 会绑定到 `127.0.0.2`，该地址无法被 Docker 容器访问。安装 Docker 后，再次执行 `/integrate` 可将 CoreDNS 重新绑定到 docker0 网桥 IP，以使新创建的容器也能自动使用 Vitrum DNS。
+
 ### 客户端接入（Windows）
 
 管理员 PowerShell 中执行（在Windows开始图标上右键）：
@@ -63,8 +65,6 @@ iex (curl http://<server-ip>/segregate_win).Content
 # 卸载（离线，使用安装时下载的脚本）
 & 'C:\Program Files\vitrum\bin\segregate_win.ps1'
 ```
-
-> **提示：** 如果执行 `/integrate` 时未检测到 Docker，CoreDNS 会绑定到 `127.0.0.2`，该地址无法被 Docker 容器访问。安装 Docker 后，再次执行 `/integrate` 可将 CoreDNS 重新绑定到 docker0 网桥 IP，以使新创建的容器也能自动使用 Vitrum DNS。
 
 
 如果使用 Git for Windows，在 Git Bash 中执行：

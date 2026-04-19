@@ -11,7 +11,7 @@ function download_coredns_binary()
 
     # Skip if already correct version
     if [[ -x "$binary" ]] && "$binary" -version 2>/dev/null | grep -qF "CoreDNS-$COREDNS_VERSION"; then
-        log_info "CoreDNS $COREDNS_VERSION already installed at $binary"
+        log_info "CoreDNS $COREDNS_VERSION already downloaded at $binary"
         return 0
     fi
 
@@ -37,6 +37,99 @@ function download_coredns_binary()
     rm -rf "$tmpdir"
 
     log_info "CoreDNS $COREDNS_VERSION installed at $binary"
+}
+
+# Download Windows CoreDNS binary (server-side only, pre-extracted as .exe)
+function download_coredns_windows_binary()
+{
+    local dest_dir="$1"
+    local binary="$dest_dir/coredns.exe"
+
+    # Skip if already downloaded (verify via sha256)
+    local expected_sha256
+    expected_sha256=$(fetch_url "https://github.com/coredns/coredns/releases/download/v${COREDNS_VERSION}/coredns_${COREDNS_VERSION}_windows_amd64.tgz.sha256" /dev/stdout | awk '{print $1}')
+    if [[ -f "$binary" ]] && echo "$expected_sha256 *$dest_dir/coredns_${COREDNS_VERSION}_windows_amd64.tgz" | sha256sum -c &>/dev/null; then
+        log_info "CoreDNS $COREDNS_VERSION (Windows) already downloaded at $binary"
+        return 0
+    fi
+
+    local url="https://github.com/coredns/coredns/releases/download/v${COREDNS_VERSION}/coredns_${COREDNS_VERSION}_windows_amd64.tgz"
+    local tmpdir
+    tmpdir=$(mktemp -d)
+
+    log_info "Downloading CoreDNS $COREDNS_VERSION (Windows) from $url"
+
+    fetch_url "$url" "$tmpdir/coredns.tgz"
+
+    # Verify sha256
+    if [[ -n "$expected_sha256" ]]; then
+        echo "$expected_sha256 *$tmpdir/coredns.tgz" | sha256sum -c || {
+            log_error "SHA256 mismatch for Windows CoreDNS binary"
+            rm -rf "$tmpdir"
+            return 1
+        }
+    fi
+
+    # Save a copy of the tgz for future skip-checks
+    cp "$tmpdir/coredns.tgz" "$dest_dir/coredns_${COREDNS_VERSION}_windows_amd64.tgz"
+
+    tar xzf "$tmpdir/coredns.tgz" -C "$tmpdir"
+    mv "$tmpdir/coredns.exe" "$binary"
+    chmod +x "$binary"
+
+    rm -rf "$tmpdir"
+
+    log_info "CoreDNS $COREDNS_VERSION (Windows) installed at $binary"
+}
+
+# Download static unzip binary (server-side only)
+function download_unzip()
+{
+    local dest_dir="$1"
+    local binary="$dest_dir/unzip"
+
+    if [[ -x "$binary" ]]; then
+        log_info "Static unzip already downloaded at $binary"
+        return 0
+    fi
+
+    log_info "Downloading static unzip binary"
+    fetch_url "https://github.com/yunchih/static-binaries/raw/refs/heads/master/unzip" "$binary" +x
+
+    log_info "Static unzip installed at $binary"
+}
+
+# Download NSSM binary (server-side only, pre-extracted as nssm.exe)
+# Uses static unzip binary to avoid depending on system unzip.
+function download_nssm_binary()
+{
+    local dest_dir="$1"
+    local binary="$dest_dir/nssm.exe"
+
+    if [[ -f "$binary" ]]; then
+        log_info "NSSM already downloaded at $binary"
+        return 0
+    fi
+
+    local unzip_bin="$BASE/bin/unzip"
+    if [[ ! -x "$unzip_bin" ]]; then
+        download_unzip "$dest_dir"
+    fi
+
+    local url="https://github.com/imvickykumar999/Non-Sucking-Service-Manager/releases/download/nssm-2.24/nssm-2.24.zip"
+    local tmpdir
+    tmpdir=$(mktemp -d)
+
+    log_info "Downloading NSSM from $url"
+
+    fetch_url "$url" "$tmpdir/nssm.zip"
+    "$unzip_bin" -qqj "$tmpdir/nssm.zip" "nssm-2.24/win32/nssm.exe" -d "$tmpdir"
+    mv "$tmpdir/nssm.exe" "$binary"
+    chmod +x "$binary"
+
+    rm -rf "$tmpdir"
+
+    log_info "NSSM installed at $binary"
 }
 
 # --- Server-side: public CoreDNS on $MY_IP:53 ---

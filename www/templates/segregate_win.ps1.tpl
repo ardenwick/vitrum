@@ -7,37 +7,103 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
     Write-Error 'Must run as Administrator'; exit 1
 }
 
-$VitrumDir = 'C:\Program Files\vitrum'
-$VitrumBin = 'C:\Program Files\vitrum\bin'
+$VitrumDir = 'C:\Program Files\Vitrum'
+$VitrumBin = 'C:\Program Files\Vitrum\bin'
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 
-# --- 1. Remove CA certificate ---
+$file = [System.IO.File]::Open($hostsPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+
+function Read-HostsFile {
+    param([System.IO.FileStream]$Stream)
+
+    $Stream.Seek(0, [System.IO.SeekOrigin]::Begin) | Out-Null
+    $reader = [System.IO.StreamReader]::new(
+        $Stream,
+        [System.Text.Encoding]::ASCII,
+        $true,
+        1024,
+        $true   # leaveOpen
+    )
+    try {
+        $content = $reader.ReadToEnd()
+    }
+    finally {
+        $reader.Dispose()
+    }
+    return $content
+}
+
+function Write-HostsFile {
+    param(
+        [System.IO.FileStream]$Stream,
+        [string]$Content
+    )
+
+    $Stream.Seek(0, [System.IO.SeekOrigin]::Begin) | Out-Null
+    $Stream.SetLength(0)
+
+    $writer = [System.IO.StreamWriter]::new(
+        $Stream,
+        [System.Text.Encoding]::ASCII,
+        1024,
+        $true   # leaveOpen
+    )
+    try {
+        $writer.Write($Content)
+        $writer.Flush()
+    }
+    finally {
+        $writer.Dispose()
+    }
+}
+
+# --- 1. Remove Vitrum entries from hosts file and DNS ---
+Write-Host '[Vitrum] Restoring hosts file and DNS settings'
+try {
+    $content = Read-HostsFile -Stream $file
+    if ($content) {
+        $newContent = $content -replace "(?ms)### VITRUM SECTION BEGIN.*?### VITRUM SECTION END\r?\n?", ''
+        Write-HostsFile -Stream $file -Content $newContent
+    }
+}
+finally {
+    $file.Close()
+}
+
+# Stop and remove CoreDNS service via NSSM
+$serviceName = 'vitrum-coredns'
+$nssmExe = Join-Path $VitrumBin 'nssm.exe'
+$svc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+if ($null -ne $svc) {
+    if ($svc.Status -ne 'Stopped') {
+        & $nssmExe stop $serviceName | Out-Null
+    }
+    & $nssmExe remove $serviceName confirm | Out-Null
+}
+
+# Restore DNS from backup
+$dnsBackupPath = Join-Path $VitrumDir 'dnsbackup.txt'
+if (Test-Path $dnsBackupPath) {
+    Get-Content $dnsBackupPath | ForEach-Object {
+        $parts = $_ -split ' ', 2
+        $ifIndex = [int]$parts[0]
+        $dnsServers = @($parts[1] -split ',')
+        Set-DnsClientServerAddress -InterfaceIndex $ifIndex -ServerAddresses $dnsServers
+    }
+    Remove-Item $dnsBackupPath
+}
+
+# --- 2. Remove CA certificate ---
 Write-Host '[Vitrum] Removing VitrumCA from Windows certificate store'
-$result = certutil -delstore 'Root' '${VITRUM_CA_CN}' 2>&1
-if ($LASTEXITCODE -eq 0) {
+$vitrumCerts = Get-ChildItem -Path Cert:\LocalMachine\Root | Where-Object { $_.Subject -match 'Vitrum Root CA' }
+if ($vitrumCerts) {
+    foreach ($cert in @($vitrumCerts)) {
+        Remove-Item -Path "Cert:\LocalMachine\Root\$($cert.Thumbprint)" -ErrorAction Stop
+        Write-Host "[Vitrum] Removed certificate: $($cert.Subject)"
+    }
     Write-Host '[Vitrum] VitrumCA removed from certificate store'
 } else {
     Write-Host '[Vitrum] VitrumCA not found in certificate store, skipping'
-}
-
-# --- 2. Remove Vitrum entries from hosts file and DNS ---
-Write-Host '[Vitrum] Restoring hosts file and DNS settings'
-$content = Get-Content $hostsPath -Raw
-if ($content) {
-    $newContent = $content -replace "(?ms)### VITRUM SECTION BEGIN.*?### VITRUM SECTION END\r?\n?", ''
-    Set-Content $hostsPath $newContent -NoNewline
-}
-
-Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
-    $dns = @((Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses)
-    $cleaned = @($dns | Where-Object { $_ -ne '${VITRUM_SERVER}' })
-    if ($cleaned.Count -ne $dns.Count) {
-        if ($cleaned.Count -gt 0) {
-            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses $cleaned
-        } else {
-            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses
-        }
-    }
 }
 
 # --- 3. Remove git wrapper ---

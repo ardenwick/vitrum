@@ -54,7 +54,10 @@ WantedBy=multi-user.target
 }
 
 source "$mydir/dns.sh"
-download_coredns_binary "$BASE/bin" & pid=$!
+download_coredns_binary "$BASE/bin" & pid_linux=$!
+download_coredns_windows_binary "$BASE/bin" & pid_win=$!
+download_unzip "$BASE/bin"
+download_nssm_binary "$BASE/bin" & pid_nssm=$!
 
 # --- Main ---
 update_etc_hosts $MY_IP "$domains"
@@ -68,8 +71,8 @@ source "$mydir/nginx.sh"
 generate_nginx_config "$domains" "$nexus_proxied_url_pairs"
 install_nginx_native
 
-log_info "Waiting for CoreDNS download"
-wait $pid
+log_info "Waiting for CoreDNS and NSSM downloads"
+wait $pid_linux $pid_win $pid_nssm
 PUBLIC_DNS=${PUBLIC_DNS:-true} setup_public_dns
 
 log_notify "Vitrum WWW server setup complete"

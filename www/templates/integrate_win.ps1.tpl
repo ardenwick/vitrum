@@ -11,13 +11,157 @@ if ([string]::IsNullOrEmpty($env:USE_DNS)) {
 }
 
 $VitrumServer = '${VITRUM_SERVER}'
-$VitrumDir = 'C:\Program Files\vitrum'
-$VitrumBin = 'C:\Program Files\vitrum\bin'
+$VitrumDir = 'C:\Program Files\Vitrum'
+$VitrumBin = 'C:\Program Files\Vitrum\bin'
+$VitrumLocalDNS = '127.0.0.153'
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 
+$null = New-Item -ItemType Directory -Path $VitrumBin -Force
+$file = [System.IO.File]::Open($hostsPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+
 function Read-HostsFileClean {
-    $content = Get-Content $hostsPath -Raw
-    $content -replace "(?ms)### VITRUM SECTION BEGIN.*?### VITRUM SECTION END\r?\n?", ''
+    param([System.IO.FileStream]$Stream)
+
+    $Stream.Seek(0, [System.IO.SeekOrigin]::Begin) | Out-Null
+    $reader = [System.IO.StreamReader]::new(
+        $Stream,
+        [System.Text.Encoding]::ASCII,
+        $true,
+        1024,
+        $true   # <-- leaveOpen
+    )
+    try {
+        $content = $reader.ReadToEnd()
+    }
+    finally {
+        $reader.Dispose()  # safe: won't close FileStream
+    }
+
+    return ($content -replace "(?ms)### VITRUM SECTION BEGIN.*?### VITRUM SECTION END\r?\n?", '')
+}
+
+
+function Write-HostsFile {
+    param(
+        [System.IO.FileStream]$Stream,
+        [string]$Content
+    )
+
+    $Stream.Seek(0, [System.IO.SeekOrigin]::Begin) | Out-Null
+    $Stream.SetLength(0)
+
+    $writer = [System.IO.StreamWriter]::new(
+        $Stream,
+        [System.Text.Encoding]::ASCII,
+        1024,
+        $true   # <-- leaveOpen
+    )
+    try {
+        $writer.Write($Content)
+        $writer.Flush()
+    }
+    finally {
+        $writer.Dispose()  # safe
+    }
+}
+
+function setup_local_coredns_service {
+    param(
+        [Parameter(Mandatory)][string]$NssmExe,
+        [Parameter(Mandatory)][string]$CorednsExe,
+        [Parameter(Mandatory)][string[]]$Upstreams
+    )
+    $corednsConf = Join-Path $VitrumDir 'Corefile'
+    @"
+.:53 {
+    bind $VitrumLocalDNS
+    errors
+    log
+    forward . $VITRUM_SERVER $($Upstreams -join ' ') {
+        failover SERVFAIL
+        policy sequential
+    }
+}
+"@ | Set-Content $corednsConf -NoNewline
+
+    $serviceName = 'vitrum-coredns'
+    $svc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    if ($null -ne $svc) {
+        Write-Host '[Vitrum] Removing existing CoreDNS service'
+        if ($svc.Status -ne 'Stopped') {
+            & $NssmExe stop $serviceName | Out-Null
+        }
+        & $NssmExe remove $serviceName confirm | Out-Null
+    }
+
+    Write-Host '[Vitrum] Registering CoreDNS as a Windows service via NSSM'
+    & $NssmExe install $serviceName $CorednsExe | Out-Null
+    & $NssmExe set $serviceName AppParameters "-conf `"`"`"$corednsConf`"`"`"" | Out-Null
+    & $NssmExe set $serviceName AppDirectory $VitrumBin | Out-Null
+    & $NssmExe set $serviceName AppStdout (Join-Path $VitrumDir 'coredns.log') | Out-Null
+    & $NssmExe set $serviceName AppStderr (Join-Path $VitrumDir 'coredns.err.log') | Out-Null
+    & $NssmExe set $serviceName AppRotateBytes 10485760 | Out-Null
+    & $NssmExe set $serviceName AppRotateOnline 1 | Out-Null
+    & $NssmExe set $serviceName Start SERVICE_AUTO_START | Out-Null
+    sc.exe start $serviceName | Out-Null # `nssm start` is prone to error 'Unexpected status SERVICE_START_PENDING in response to START control.' 
+    if ($LASTEXITCODE -ne 0) {
+        throw "Command 'sc.exe start' failed with non-zero exit code."
+    }
+    # Wait for readiness
+    $svc = Get-Service -Name $serviceName -ErrorAction Stop
+    $svc.WaitForStatus('Running', (New-TimeSpan -Seconds 30))
+    if ($svc.Status -ne 'Running') {
+        throw "Service '$serviceName' failed to reach RUNNING state within 30s."
+    }
+    Write-Host '[Vitrum] CoreDNS service started'
+}
+
+function setup_local_dns {
+    param(
+        [Parameter(Mandatory)][string]$NssmExe,
+        [Parameter(Mandatory)][string]$CorednsExe
+    )
+
+    # Retrieve current DNS server IPs and filter out 127.0.0.153
+    $adapter = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | Sort-Object -Property InterfaceMetric | Select-Object -First 1
+    $currentDns = $()
+    $upstreams = @()
+    if ($adapter) {
+        $currentDns = @((Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4).ServerAddresses)
+        $upstreams = @($currentDns | Where-Object { $_ -ne $VitrumLocalDNS })
+    } else {
+        throw "Can not determine default network adapter"
+    }
+
+    # If upstreams are empty, try reading from dnsbackup.txt
+    $dnsBackupPath = Join-Path $VitrumDir 'dnsbackup.txt'
+    if ($upstreams.Count -eq 0) {
+        if (Test-Path $dnsBackupPath) {
+            Get-Content $dnsBackupPath | ForEach-Object {
+                $parts = $_ -split ' ', 2
+                $ifIndex = [int]$parts[0]
+                if ($ifIndex -eq $adapter.ifIndex) {
+                    $upstreams = @($parts[1] -split ',' | Where-Object { $_ -ne $VitrumLocalDNS -and $_ -ne '' })
+                }
+            }
+        }
+        if ($upstreams.Count -eq 0) {
+            throw "No upstream DNS servers found and no dnsbackup.txt to fall back to."
+        }
+    }
+
+    Write-Host "[Vitrum] Upstream DNS servers: $($upstreams -join ', ')"
+
+    # Create CoreDNS config and register service
+    setup_local_coredns_service -NssmExe $NssmExe -CorednsExe $CorednsExe -Upstreams $upstreams
+
+    Write-Host '[Vitrum] Configuring DNS to use Vitrum server at ${VITRUM_SERVER} via CoreDNS service'
+    # Backup original DNS and set CoreDNS (127.0.0.153) as sole DNS for default adapter
+    if ($currentDns[0] -ne $VitrumLocalDNS) {
+        "$($adapter.ifIndex) $($upstreams -join ',')" | Set-Content $dnsBackupPath
+        Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses @($VitrumLocalDNS)
+        Write-Host "[Vitrum] Replaced DNS servers: $($currentDns -join ', ') -> $VitrumLocalDNS on '$($adapter.Name)'"
+    }
 }
 
 # --- 1. Install CA certificate ---
@@ -29,41 +173,47 @@ ${VITRUM_CA_CERT}
 certutil -addstore -f 'Root' $tmpCa | Out-Null
 Remove-Item $tmpCa
 
-# --- 2. Update hosts file or DNS ---
-if ($env:USE_DNS -eq 'true') {
-    Write-Host '[Vitrum] Configuring DNS to use Vitrum server at ${VITRUM_SERVER}'
+try {
     # Clean hosts file of any previous Vitrum section
-    $newContent = Read-HostsFileClean
-    if ($newContent -ne (Get-Content $hostsPath -Raw)) {
-        Set-Content $hostsPath $newContent -NoNewline
-    }
-    Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
-        $dns = @((Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4).ServerAddresses)
-        if ($dns -notcontains '${VITRUM_SERVER}') {
-            # Setting DNS manually overrides DHCP-provided DNS (IP still via DHCP)
-            Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses (@('${VITRUM_SERVER}') + @($dns[0]))
+    $newContent = Read-HostsFileClean -Stream $file
+    Write-HostsFile -Stream $file -Content $newContent
 
-            $removed = @($dns | Select-Object -Skip 1)
-            if ($removed.Count -gt 0) {
-                Write-Host "[Vitrum] Removed excess DNS servers: $($removed -join ', ')"
-            }
+    # --- 2. Update hosts file or DNS ---
+    if ($env:USE_DNS -eq 'true') {
+
+        # Download NSSM binary from Vitrum server
+        $nssmExe = Join-Path $VitrumBin 'nssm.exe'
+        if (-not (Test-Path $nssmExe)) {
+            Write-Host '[Vitrum] Downloading NSSM binary'
+            Start-BitsTransfer -Source "http://${VITRUM_SERVER}/bin/nssm.exe" -Destination $nssmExe
         }
-    }
-} else {
-    Write-Host '[Vitrum] Updating hosts file'
-    $newContent = Read-HostsFileClean
 
-    $entries = @'
+        # Download CoreDNS binary from Vitrum server
+        $corednsExe = Join-Path $VitrumBin 'coredns.exe'
+        if (-not (Test-Path $corednsExe)) {
+            Write-Host '[Vitrum] Downloading CoreDNS binary'
+            Start-BitsTransfer -Source "http://${VITRUM_SERVER}/bin/coredns.exe" -Destination $corednsExe
+        }
+
+        setup_local_dns -NssmExe $nssmExe -CorednsExe $corednsExe
+
+    } else {
+        Write-Host '[Vitrum] Updating hosts file'
+        $newContent = Read-HostsFileClean -Stream $file
+
+        $entries = @'
 ${VITRUM_HOSTS_ENTRIES}
 '@
-
-    $newContent = $newContent.TrimEnd() + "`r`n" + '### VITRUM SECTION BEGIN' + "`r`n" + $entries.Trim() + "`r`n" + '### VITRUM SECTION END' + "`r`n"
-    Set-Content $hostsPath $newContent -NoNewline
+        $newContent = $newContent.TrimEnd() + "`r`n" + '### VITRUM SECTION BEGIN' + "`r`n" + $entries.Trim() + "`r`n" + '### VITRUM SECTION END' + "`r`n"
+        Write-HostsFile -Stream $file -Content $newContent
+    }
+}
+finally {
+    $file.Close()
 }
 
 # --- 3. Install git wrapper ---
 Write-Host '[Vitrum] Installing git wrapper'
-if (-not (Test-Path $VitrumBin)) { New-Item -ItemType Directory -Path $VitrumBin -Force | Out-Null }
 
 @'
 ${VITRUM_GIT_CMD}
@@ -84,11 +234,11 @@ if ($sysPath -notlike "*$VitrumBin*") {
 # --- 5. Download segregate script for offline use ---
 $segregateScript = Join-Path (Join-Path $VitrumDir 'bin') 'segregate_win.ps1'
 try {
-    Invoke-WebRequest -Uri "http://${VITRUM_SERVER}/segregate_win" -OutFile "${segregateScript}" -UseBasicParsing
-    Write-Host "[Vitrum] Downloading segregate script ${segregateScript}"
+    Start-BitsTransfer -Source "http://${VITRUM_SERVER}/segregate_win" -Destination "${segregateScript}"
+    Write-Host "[Vitrum] Downloaded segregate script as ${segregateScript}"
 } catch {
     Write-Host '[Vitrum] Warning: Could not download segregate_win script'
 }
 
 Write-Host '[Vitrum] Windows integration complete (server: ${VITRUM_SERVER})'
-Write-Host '[Vitrum] Start a new CMD/PowerShell window for changes to take effect'
+Write-Host '[Vitrum] Start a *new* CMD/PowerShell *window* for changes to take effect'

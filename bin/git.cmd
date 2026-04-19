@@ -1,5 +1,5 @@
 @echo off
-REM Vitrum git wrapper — rewrites URLs to internal mirror
+REM Vitrum git wrapper - rewrites URLs to internal mirror
 REM Remove this wrapper from PATH before calling real git to avoid infinite recursion
 setlocal EnableDelayedExpansion
 set "mydir=%~dp0"
@@ -13,7 +13,6 @@ for %%P in ("%PATH:;=" "%") do (
     if /i not "!_P!"=="%mydir%" set "NEWPATH=!NEWPATH!;%%~P"
 )
 set "PATH=%NEWPATH:~1%"
-endlocal & set "PATH=%NEWPATH:~1%"
 
 git ^
     -c url."http://mirrors.sangfor.org/github/".insteadOf="https://github.com/" ^
