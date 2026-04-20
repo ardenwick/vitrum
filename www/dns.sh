@@ -177,6 +177,8 @@ ExecStart=$coredns_bin -conf $conf_dir/Corefile-public-restricted
 WorkingDirectory=$(dirname "$coredns_bin")
 Restart=always
 RestartSec=5
+CPUQuota=500%
+MemoryMax=1G
 
 [Install]
 WantedBy=multi-user.target
@@ -258,6 +260,8 @@ ExecStart=$coredns_bin -conf $conf_dir/Corefile-local
 WorkingDirectory=$(dirname "$coredns_bin")
 Restart=always
 RestartSec=5
+CPUQuota=500%
+MemoryMax=1G
 
 [Install]
 WantedBy=multi-user.target

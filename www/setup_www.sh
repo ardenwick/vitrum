@@ -45,6 +45,8 @@ ExecStart=$nginx_bin -c /etc/vitrum/nginx/nginx.conf -g 'daemon off;'
 WorkingDirectory=$BASE/bin/
 Restart=always
 RestartSec=5
+CPUQuota=500%
+MemoryMax=1G
 
 [Install]
 WantedBy=multi-user.target
