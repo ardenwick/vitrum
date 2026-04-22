@@ -217,6 +217,7 @@ function generate_nginx_config()
 }
 
 # Deploy Nginx natively (standalone binary)
+# If vitrum-nginx is already running, reload config instead of re-deploying
 function install_nginx_native() {
     log_notify "Deploying Nginx (native)"
 
@@ -233,6 +234,14 @@ function install_nginx_native() {
         local url="https://github.com/jirutka/nginx-binaries/raw/refs/heads/binaries/nginx-${NGINX_VERSION}-${arch}-linux"
         log_info "Downloading Nginx $NGINX_VERSION from $url"
         fetch_url "$url" "$nginx_bin" +x
+    fi
+
+    # Check if vitrum-nginx is already running
+    if systemctl is-active --quiet vitrum-nginx 2>/dev/null; then
+        log_info "Service vitrum-nginx is already running, reloading configuration"
+        "$nginx_bin" -c "${NGINX_CONF_DIR}/nginx.conf" -s reload
+        log_info "Nginx config reloaded"
+        return 0
     fi
 
     # Ensure runtime directories exist
