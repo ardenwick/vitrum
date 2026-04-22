@@ -32,11 +32,10 @@ function generate_ssl_conf()
     # Convert single-line comma-separated SANs to numbered [alt_names] format
     if [[ "$san" != *$'\n'* ]]; then
         local i=0 converted=""
+        local type value
         IFS=',' read -ra entries <<< "$san"
         for entry in "${entries[@]}"; do
-            entry="${entry# }"
-            local type="${entry%%:*}"
-            local value="${entry#*:}"
+            IFS=':' read -r type value <<<"${entry// /}"
             converted+="${type}.${i} = ${value}"$'\n'
             ((i++)) || :
         done
