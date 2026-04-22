@@ -182,9 +182,9 @@ vitrum/
 | CA 根证书 | `/data/vitrum/ca/VitrumCA.pem`（100 年有效期，重复执行 ./setup_www.sh 会保留已有文件） |
 | 各域名证书 | `/data/vitrum/certs/domains/<domain>/server.{key,crt}` |
 | 共享 SAN 回退证书 | `/data/vitrum/certs/server.{key,crt}`（通配符合并的 SAN） |
-| Nginx | systemd 服务 `vitrum-nginx`，配置在 `/etc/vitrum/nginx/`，二进制 `/data/vitrum/bin/nginx` |
-| CoreDNS（服务端） | systemd 服务 `vitrum-coredns-public`，配置 `/etc/vitrum/coredns/Corefile-public-restricted` |
-| CoreDNS（客户端） | systemd 服务 `vitrum-coredns-local`，二进制 `/usr/local/share/vitrum/bin/coredns` |
+| Nginx | systemd 服务 `vitrum-nginx`，配置在 `/etc/vitrum/nginx/` |
+| CoreDNS（服务端） | systemd 服务 `vitrum-coredns-public` |
+| CoreDNS（客户端） | systemd 服务 `vitrum-coredns-local` |
 | 内部镜像地址 | `mirrors.sangfor.org`、`mirrors.sangfor.com` |
 
 ### Kubernetes 资源

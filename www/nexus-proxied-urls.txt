@@ -238,6 +238,7 @@ https://mirrors.aliyun.com/rockylinux/	http://mirrors.sangfor.com/nexus/reposito
 https://mirrors.aliyun.com/ros/	http://mirrors.sangfor.com/nexus/repository/ubuntu-ros/
 https://mirrors.aliyun.com/rubygems/	http://mirrors.sangfor.com/nexus/repository/rubygems1/
 https://mirrors.aliyun.com/saltstack/	http://mirrors.sangfor.org/nexus/repository/saltstack/
+https://releases.ubuntu.com/	http://mirrors.sangfor.com/nexus/repository/ubuntu-releases/
 https://mirrors.aliyun.com/ubuntu-releases	http://mirrors.sangfor.com/nexus/repository/ubuntu-releases/
 https://mirrors.aliyun.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/ubuntu-aliyun/
 https://mirrors.aliyun.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/ubuntu-proxy/
@@ -318,8 +319,9 @@ https://pub.dev/	http://mirrors.sangfor.org/nexus/repository/pub/
 https://public-yum.oracle.com/	http://mirrors.sangfor.com/nexus/repository/oracle-yum/
 https://pypi.ngc.nvidia.com	http://mirrors.sangfor.com/nexus/repository/pypi-ngc/
 https://pypi.nvidia.com/	http://mirrors.sangfor.com/nexus/repository/pypi-nvidia/
-https://pypi.org/	http://mirrors.sangfor.com/nexus/repository/pypi-main/
-https://pypi.org/simple/mcp/	http://mirrors.sangfor.org/nexus/repository/pypi-mcp/
+# https://pypi.org/	http://mirrors.sangfor.com/nexus/repository/pypi-main/
+# https://pypi.org/simple/mcp/	http://mirrors.sangfor.org/nexus/repository/pypi-mcp/
+https://pypi.org/	http://mirrors.sangfor.com/nexus/repository/pypi/
 https://pypi.python.org/simple/python-socketio/	http://mirrors.sangfor.com/nexus/repository/python-socketio/
 https://pypi.tuna.tsinghua.edu.cn/	http://mirrors.sangfor.org/nexus/repository/pypi-proxy-tsinghua/
 https://quay.io/	http://mirrors.sangfor.com/nexus/repository/docker-quay/
@@ -409,3 +411,4 @@ https://ygqygq2.github.io/charts/	http://mirrors.sangfor.org/nexus/repository/yg
 https://yum.oracle.com/repo/OracleLinux/OL7/latest/x86_64/	http://mirrors.sangfor.org/nexus/repository/oracle-linuxL7/
 https://zilliztech.github.io/milvus-helm/	http://mirrors.sangfor.org/nexus/repository/milvus-helm/
 https://release-assets.githubusercontent.com/	http://mirrors.sangfor.org/nexus/repository/githubusercontent-release-assets/
+https://keyserver.ubuntu.com	http://keyserver-ubuntu.mirrors.sangfor.org/

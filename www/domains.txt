@@ -1,8 +1,8 @@
-mirrorlist.centos.org
-fossies.org
-curl.se
-www.colm.net
-cdn-thirdparty.starrocks.com
-www.oberhumer.com
-blitiri.com.ar
-starrocks-thirdparty.oss-cn-zhangjiakou.aliyuncs.com
+mirrorlist.centos.org:80
+fossies.org:443
+curl.se:443
+www.colm.net:443
+cdn-thirdparty.starrocks.com:443
+www.oberhumer.com:80
+blitiri.com.ar:443
+starrocks-thirdparty.oss-cn-zhangjiakou.aliyuncs.com:80

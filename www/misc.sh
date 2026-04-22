@@ -201,12 +201,41 @@ function docker_bridge_ip()
     ip -4 addr show docker0 | awk -v FS='[ /]+' '/ inet /{print $3}'
 )}
 
+function load_domains_with_scheme_and_port()
+{(
+    set -eo pipefail
+    local result
+    result=$(
+        {
+            grep -v '^[[:space:]]*#' "$wwwdir/$DOMAINS_FILE"
+            load_nexus_proxied_url_pairs | awk '{print $1}'
+        } \
+        | grep -v '^[[:space:]]*$' \
+        | sed -re '
+                s|^https://([^/:?]+):([0-9]+)(/.*)?$|https://\1:\2|;  # Normalize https://host:port (remove path)
+                s|^http://([^/:?]+):([0-9]+)(/.*)?$|http://\1:\2|;    # Normalize http://host:port (remove path)
+                s|^https://([^/:?]+)(/.*)?$|https://\1:443|;          # Add default port 443 for https without port
+                s|^http://([^/:?]+)(/.*)?$|http://\1:80|;             # Add default port 80 for http without port
+                s|^([^/:]+):443$|https://\1:443|;                     # Convert host:443 to https://host:443
+                s|^([^/:]+):([0-9]+)$|http://\1:\2|;                  # Convert host:port to http://host:port
+                s|^([^/:]+)$|http://\1:80|;                           # Convert bare host to http://host:80
+        ' \
+        | sort -u
+    )
+
+    # Validate: each line must match scheme://domain:port
+    local invalid=$(echo "$result" | grep -vE '^https?://[^/:?]+:[0-9]+$' || :)
+    if [[ -n "$invalid" ]]; then
+        log_error "$FUNCNAME: found entries not in scheme://domain:port format:"
+        echo "$invalid" | sed 's|^|    |g'
+        return 1
+    fi
+    echo "$result"
+)}
+
 function load_domains()
 {
-    {
-        cat "$wwwdir/$DOMAINS_FILE"
-        load_nexus_proxied_url_pairs | awk '{print $1}' | sed -re 's|https?://([^/]+).*$|\1|g'
-    } | sort -u
+    load_domains_with_scheme_and_port | sed -re 's|^https?://([^/:?]+).*$|\1|' | sort -u
 }
 
 function generate_ip_host_pairs()
