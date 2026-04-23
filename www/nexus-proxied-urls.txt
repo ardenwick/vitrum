@@ -233,7 +233,7 @@ https://mirrors.aliyun.com/openkylin	http://mirrors.sangfor.org/nexus/repository
 https://mirrors.aliyun.com/opensuse/	http://mirrors.sangfor.com/nexus/repository/opensuse-aliyun/
 https://mirrors.aliyun.com/oracle/	http://mirrors.sangfor.com/nexus/repository/oracle/
 https://mirrors.aliyun.com/packman/suse/	http://mirrors.sangfor.org/nexus/repository/suse-aliyun/
-https://mirrors.aliyun.com/pypi/	http://mirrors.sangfor.com/nexus/repository/pypi/
+# https://mirrors.aliyun.com/pypi/	http://mirrors.sangfor.com/nexus/repository/pypi/
 https://mirrors.aliyun.com/rockylinux/	http://mirrors.sangfor.com/nexus/repository/rockylinux/
 https://mirrors.aliyun.com/ros/	http://mirrors.sangfor.com/nexus/repository/ubuntu-ros/
 https://mirrors.aliyun.com/rubygems/	http://mirrors.sangfor.com/nexus/repository/rubygems1/
@@ -326,7 +326,7 @@ https://pypi.python.org/simple/python-socketio/	http://mirrors.sangfor.com/nexus
 https://pypi.tuna.tsinghua.edu.cn/	http://mirrors.sangfor.org/nexus/repository/pypi-proxy-tsinghua/
 https://quay.io/	http://mirrors.sangfor.com/nexus/repository/docker-quay/
 https://raw.githubusercontent.com/	http://mirrors.sangfor.org/nexus/repository/githubusercontent-raw/
-https://raw.githubusercontent.com/ros/	http://mirrors.sangfor.com/nexus/repository/ros/
+# https://raw.githubusercontent.com/ros/	http://mirrors.sangfor.com/nexus/repository/ros/
 https://registry-1.docker.io/	http://mirrors.sangfor.com/nexus/repository/docker-proxy/
 https://registry.aliyuncs.com/	http://mirrors.sangfor.com/nexus/repository/docker-aliyuncs/
 https://registry.bower.io	http://mirrors.sangfor.com/nexus/repository/bower/
@@ -412,3 +412,5 @@ https://yum.oracle.com/repo/OracleLinux/OL7/latest/x86_64/	http://mirrors.sangfo
 https://zilliztech.github.io/milvus-helm/	http://mirrors.sangfor.org/nexus/repository/milvus-helm/
 https://release-assets.githubusercontent.com/	http://mirrors.sangfor.org/nexus/repository/githubusercontent-release-assets/
 https://keyserver.ubuntu.com	http://keyserver-ubuntu.mirrors.sangfor.org/
+https://downloads.claude.ai/	http://mirrors.sangfor.org/nexus/repository/claude-downloads/
+https://cdn-community-packages.deepin.com/deepin/	http://mirrors.sangfor.org/nexus/repository/deepin-cdn-community-packages/
