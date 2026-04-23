@@ -22,12 +22,11 @@ function generate_integrate_client_script()
     declare -x repr_VITRUM_GIT_WRAPPER="$(declare -p VITRUM_GIT_WRAPPER)"
     declare -x repr_domains="$(declare -p domains)"
     declare -x repr_install_ca="$(declare -f install_ca)"
-    declare -x repr_install_git_wrapper="$(declare -f install_git_wrapper)"
 
     envsubst '
         ${repr_VITRUM_SERVER} ${repr_VITRUM_CA_CERT} ${repr_VITRUM_GIT_WRAPPER}
         ${repr_domains} ${repr_misc} ${repr_dns}
-        ${repr_install_ca} ${repr_install_git_wrapper}
+        ${repr_install_ca}
         ${repr_logging}
     ' < "$wwwdir/templates/integrate_client.sh.tpl" > "$script_file"
 

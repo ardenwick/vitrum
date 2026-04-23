@@ -16,6 +16,12 @@ $VitrumBin = 'C:\Program Files\Vitrum\bin'
 $VitrumLocalDNS = '127.0.0.153'
 $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 
+function Broadcast-EnvironmentChange {
+    Add-Type -Namespace Win32 -Name NativeMethods -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+    $result = [UIntPtr]::Zero
+    [Win32.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result) | Out-Null
+}
+
 $null = New-Item -ItemType Directory -Path $VitrumBin -Force
 $file = [System.IO.File]::Open($hostsPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
 
@@ -219,17 +225,26 @@ Write-Host '[Vitrum] Installing git wrapper'
 ${VITRUM_GIT_CMD}
 '@ | Set-Content (Join-Path $VitrumBin 'git.cmd') -NoNewline
 
-# --- 4. Add to system PATH ---
+# --- 4a. Add to system PATH ---
 Write-Host '[Vitrum] Adding git wrapper to system PATH'
 $regPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
 $sysPath = (Get-ItemProperty -Path $regPath -Name Path).Path
 if ($sysPath -notlike "*$VitrumBin*") {
     Set-ItemProperty -Path $regPath -Name Path -Value "$VitrumBin;$sysPath"
-    # Broadcast WM_SETTINGCHANGE so new CMD/PS windows pick it up
-    Add-Type -Namespace Win32 -Name NativeMethods -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
-    $result = [UIntPtr]::Zero
-    [Win32.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result) | Out-Null
 }
+
+# --- 4b. Add NODE_OPTIONS environment variable ---
+Write-Host '[Vitrum] Setting NODE_OPTIONS environment variable'
+$nodeOptions = [Environment]::GetEnvironmentVariable('NODE_OPTIONS', 'Machine')
+if ([string]::IsNullOrEmpty($nodeOptions)) {
+    $nodeOptions = '--use-openssl-ca'
+} else {
+    $nodeOptions = "$nodeOptions --use-openssl-ca"
+}
+[Environment]::SetEnvironmentVariable('NODE_OPTIONS', $nodeOptions, 'Machine')
+
+# --- 4c. Broadcast environment changes so new windows pick up PATH and NODE_OPTIONS ---
+Broadcast-EnvironmentChange
 
 # --- 5. Download segregate script for offline use ---
 $segregateScript = Join-Path (Join-Path $VitrumDir 'bin') 'segregate_win.ps1'

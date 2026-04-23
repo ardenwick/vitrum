@@ -48,7 +48,7 @@ function download_coredns_windows_binary()
     # Skip if already downloaded (verify via sha256)
     local expected_sha256
     expected_sha256=$(fetch_url "https://github.com/coredns/coredns/releases/download/v${COREDNS_VERSION}/coredns_${COREDNS_VERSION}_windows_amd64.tgz.sha256" /dev/stdout | awk '{print $1}')
-    if [[ -f "$binary" ]] && echo "$expected_sha256 *$dest_dir/coredns_${COREDNS_VERSION}_windows_amd64.tgz" | sha256sum -c &>/dev/null; then
+    if [[ -f "$binary" ]] && echo "$expected_sha256 *$dest_dir/coredns_${COREDNS_VERSION}_windows_amd64.tgz" | sha256sum -c --quiet; then
         log_info "CoreDNS $COREDNS_VERSION (Windows) already downloaded at $binary"
         return 0
     fi
@@ -63,7 +63,7 @@ function download_coredns_windows_binary()
 
     # Verify sha256
     if [[ -n "$expected_sha256" ]]; then
-        echo "$expected_sha256 *$tmpdir/coredns.tgz" | sha256sum -c || {
+        echo "$expected_sha256 *$tmpdir/coredns.tgz" | sha256sum -c --quiet || {
             log_error "SHA256 mismatch for Windows CoreDNS binary"
             rm -rf "$tmpdir"
             return 1
@@ -196,13 +196,13 @@ function setup_local_coredns()
     fi
 
     # Choose bind address: docker bridge IP if Docker is present (containers need reachable DNS),
-    # otherwise 127.0.0.2 (avoids conflict with systemd-resolved on 127.0.0.53).
+    # otherwise 127.0.0.153 (avoids conflict with systemd-resolved on 127.0.0.53).
     local bind_ip
     if command -v docker &>/dev/null; then
         bind_ip=$(docker_bridge_ip 2>/dev/null) || true
     fi
     if [[ -z "$bind_ip" ]]; then
-        bind_ip="127.0.0.2"
+        bind_ip="127.0.0.153"
     fi
 
     # Download CoreDNS binary from Vitrum server
@@ -281,7 +281,7 @@ function setup_local_dns()
         bind_ip=$(docker_bridge_ip 2>/dev/null) || true
     fi
     if [[ -z "$bind_ip" ]]; then
-        bind_ip="127.0.0.2"
+        bind_ip="127.0.0.153"
     fi
 
     # Prepend Vitrum DNS server as first nameserver, keep existing as fallback (when vitrum server is down)

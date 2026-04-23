@@ -10,8 +10,6 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-log_info "Git wrapper installed"
-
 "$mydir/www/setup_www.sh"
 
 log_notify "Vitrum setup complete"

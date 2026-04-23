@@ -32,8 +32,8 @@ check "CA in system trust store" test -f /usr/local/share/ca-certificates/Vitrum
 log_notify "Checking git wrapper"
 check "bin/git exists" test -x "$mydir/bin/git"
 
-# Verify git wrapper is in PATH (either via profile.d or bashrc)
-check "/etc/profile.d/vitrum-git.sh exists" test -f /etc/profile.d/vitrum-git.sh
+# Verify git wrapper is in PATH via bashrc
+check "/etc/bash.bashrc has VITRUM git wrapper section" grep -q " VITRUM SECTION BEGIN" /etc/bash.bashrc
 
 # Verify the wrapper actually intercepts 'git'
 git_path=$(bash -lc 'which git' 2>/dev/null || true)
@@ -52,11 +52,15 @@ for domain in github.com registry.npmjs.org pypi.org; do
     check "/etc/hosts maps $domain" grep -qw "$domain" /etc/hosts
 done
 
-# --- Nginx container ---
-log_notify "Checking Nginx"
-check "Docker container running" 'docker inspect -f "{{.State.Running}}" internal-nginx-www | grep -q true'
-check "Nginx config exists" test -f "$BASE/nginx_conf/default.conf"
-check "Nginx common config exists" test -f "$BASE/nginx_conf/vitrum-common.conf"
+# --- Services (systemd) ---
+log_notify "Checking systemd services"
+check "vitrum-nginx.service is active" 'systemctl is-active vitrum-nginx.service'
+check "vitrum-coredns-public.service is active" 'systemctl is-active vitrum-coredns-public.service'
+
+# --- Nginx config files ---
+log_notify "Checking Nginx config"
+check "Nginx config exists" test -f /etc/vitrum/nginx/vitrum-default.conf
+check "Nginx common config exists" test -f /etc/vitrum/nginx/vitrum-common.conf
 
 # --- Per-domain certs ---
 log_notify "Checking per-domain certificates"

@@ -40,7 +40,11 @@ rm -f /etc/ssl/certs/VitrumCA.{pem,crt} 2>/dev/null || true
 
 # --- 2. Restore /etc/hosts and /etc/resolv.conf ---
 log_info "Restoring '/etc/hosts' (or '/etc/resolv.conf')"
-del_vitrum_section /etc/hosts '###'
+
+if (! command -v systemctl >/dev/null 2>&1) || (! systemctl list-unit-files | grep -wq vitrum-coredns-public); then
+    # server + client side on the same machine.
+    del_vitrum_section /etc/hosts '###'
+fi
 del_vitrum_section /etc/resolv.conf '###'
 
 # --- 3. Remove git wrapper ---
@@ -49,7 +53,7 @@ rm -rf /usr/local/share/vitrum
 
 # --- 4. Remove PATH modifications ---
 log_info "Removing PATH modifications"
-rm -f /etc/profile.d/vitrum-git.sh
+rm -f /etc/profile.d/vitrum*.sh
 
 for bashrc in /etc/bash.bashrc /etc/bashrc; do
     if [ -f "$bashrc" ]; then
