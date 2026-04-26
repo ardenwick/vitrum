@@ -56,7 +56,7 @@ function init_ca_database()
     local dir="$1" ca_cert="$2" ca_key="$3" default_days="${4:-3650}"
 
     touch "$dir/index.txt"
-    echo "01" > "$dir/serial"
+    openssl rand -hex 8 > "$dir/serial"
 
     cat > "$dir/ca.conf" <<CA_CONF_EOF
 [ca]

@@ -221,7 +221,6 @@ EOF
 }
 
 # Deploy Nginx natively (standalone binary)
-# If vitrum-nginx is already running, reload config instead of re-deploying
 function install_nginx_native() {
     log_notify "Deploying Nginx (native)"
 
@@ -240,11 +239,10 @@ function install_nginx_native() {
         fetch_url "$url" "$nginx_bin" +x
     fi
 
-    # Check if vitrum-nginx is already running
+    # Restart if already running to ensure new certs are picked up
     if systemctl is-active --quiet vitrum-nginx 2>/dev/null; then
-        log_info "Service vitrum-nginx is already running, reloading configuration"
-        "$nginx_bin" -c "${NGINX_CONF_DIR}/nginx.conf" -s reload
-        log_info "Nginx config reloaded"
+        systemctl restart vitrum-nginx
+        log_info "Nginx restarted"
         return 0
     fi
 

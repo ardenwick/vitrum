@@ -82,25 +82,8 @@ function download_coredns_windows_binary()
     log_info "CoreDNS $COREDNS_VERSION (Windows) installed at $binary"
 }
 
-# Download static unzip binary (server-side only)
-function download_unzip()
-{
-    local dest_dir="$1"
-    local binary="$dest_dir/unzip"
-
-    if [[ -x "$binary" ]]; then
-        log_info "Static unzip already downloaded at $binary"
-        return 0
-    fi
-
-    log_info "Downloading static unzip binary"
-    fetch_url "https://github.com/yunchih/static-binaries/raw/refs/heads/master/unzip" "$binary" +x
-
-    log_info "Static unzip installed at $binary"
-}
-
 # Download NSSM binary (server-side only, pre-extracted as nssm.exe)
-# Uses static unzip binary to avoid depending on system unzip.
+# Uses python zipfile module (available since Python 2.6) to avoid any native unzip dependency.
 function download_nssm_binary()
 {
     local dest_dir="$1"
@@ -111,10 +94,11 @@ function download_nssm_binary()
         return 0
     fi
 
-    local unzip_bin="$BASE/bin/unzip"
-    if [[ ! -x "$unzip_bin" ]]; then
-        download_unzip "$dest_dir"
-    fi
+    local python_bin
+    python_bin=$(command -v python3 || command -v python2 || command -v python) || {
+        log_fatal "No python interpreter found; cannot extract NSSM zip"
+        return 1
+    }
 
     local url="https://github.com/imvickykumar999/Non-Sucking-Service-Manager/releases/download/nssm-2.24/nssm-2.24.zip"
     local tmpdir
@@ -123,7 +107,14 @@ function download_nssm_binary()
     log_info "Downloading NSSM from $url"
 
     fetch_url "$url" "$tmpdir/nssm.zip"
-    "$unzip_bin" -qqj "$tmpdir/nssm.zip" "nssm-2.24/win32/nssm.exe" -d "$tmpdir"
+    "$python_bin" - "$tmpdir/nssm.zip" "nssm-2.24/win32/nssm.exe" "$tmpdir/nssm.exe" <<'EOF'
+import sys, zipfile, os
+zip_path, member, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
+with zipfile.ZipFile(zip_path) as z:
+    data = z.read(member)
+with open(out_path, 'wb') as f:
+    f.write(data)
+EOF
     mv "$tmpdir/nssm.exe" "$binary"
     chmod +x "$binary"
 

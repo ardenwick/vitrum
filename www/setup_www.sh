@@ -15,7 +15,6 @@ domains_with_scheme_and_port=$(load_domains_with_scheme_and_port)
 source "$mydir/dns.sh"
 download_coredns_binary "$BASE/bin" & pid_linux=$!
 download_coredns_windows_binary "$BASE/bin" & pid_win=$!
-download_unzip "$BASE/bin"
 download_nssm_binary "$BASE/bin" & pid_nssm=$!
 
 update_etc_hosts $MY_IP "$domains"
