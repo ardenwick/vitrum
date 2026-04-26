@@ -1,6 +1,7 @@
 http://alinode.aliyun.com/dist/new-alinode/	http://mirrors.sangfor.com/nexus/repository/npm-taobao-alinode/
 http://apt.chinaredflag.cn/	http://mirrors.sangfor.com/nexus/repository/chinaredflag/
 http://archive.kylinos.cn/kylin/KYLIN-ALL/	http://mirrors.sangfor.com/nexus/repository/kylin/
+# Ubuntu Archive
 # http://archive.ubuntu.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/archive-ubuntu/
 http://archive.ubuntu.com/ubuntu/	https://mirrors.sangfor.com/nexus/repository/ubuntu-aliyun/
 http://archive2.kylinos.cn/deb/kylin/	http://mirrors.sangfor.com/nexus/repository/kylin-archive2/
@@ -128,6 +129,8 @@ https://deepflowio.github.io/deepflow	http://mirrors.sangfor.com/nexus/repositor
 https://developer.download.nvidia.com/	http://mirrors.sangfor.com/nexus/repository/developer-nvidia/
 https://developer.nvidia.com/cuda-downloads/	http://mirrors.sangfor.org/nexus/repository/nvidia-cuda-downloads/
 https://dl.fedoraproject.org/pub/	http://mirrors.sangfor.org/nexus/repository/fedoraproject-pub/
+# fedora EPEL --> nexus --> aliyun EPEL proxy
+https://dl.fedoraproject.org/pub/epel/	http://mirrors.sangfor.com/nexus/repository/epel-proxy/
 https://dl.k8s.io/	http://mirrors.sangfor.com/nexus/repository/k8s/
 https://dl.min.io/	http://mirrors.sangfor.com/nexus/repository/min/
 https://dl.yarnpkg.com	http://mirrors.sangfor.com/nexus/repository/yarn-proxy/
@@ -211,9 +214,14 @@ https://mirrors.aliyun.com/archlinuxarm/	http://mirrors.sangfor.org/nexus/reposi
 https://mirrors.aliyun.com/centos-debuginfo/	http://mirrors.sangfor.com/nexus/repository/debuginfo/
 https://mirrors.aliyun.com/centos-stream/	http://mirrors.sangfor.com/nexus/repository/centos-stream/
 https://mirrors.aliyun.com/centos-vault/	http://mirrors.sangfor.com/nexus/repository/centos-vault/
+# Ceph
 https://mirrors.aliyun.com/ceph/	http://mirrors.sangfor.com/nexus/repository/centos-ceph/
+https://download.ceph.com/	http://mirrors.sangfor.com/nexus/repository/centos-ceph/
 https://mirrors.aliyun.com/composer/	http://mirrors.sangfor.com/nexus/repository/composer/
+# CPAN, Comprehensive Perl Archive Network
 https://mirrors.aliyun.com/CPAN/	http://mirrors.sangfor.com/nexus/repository/aliyun-cpan/
+http://www.cpan.org/	http://mirrors.sangfor.com/nexus/repository/aliyun-cpan/
+https://www.cpan.org/	http://mirrors.sangfor.com/nexus/repository/aliyun-cpan/
 https://mirrors.aliyun.com/cygwin/	http://mirrors.sangfor.com/nexus/repository/cygwin/
 https://mirrors.aliyun.com/debian-cd/	http://mirrors.sangfor.org/nexus/repository/debian-cd/
 https://mirrors.aliyun.com/debian-ports/	http://mirrors.sangfor.org/nexus/repository/aliyun-debian-ports/
@@ -233,13 +241,14 @@ https://mirrors.aliyun.com/openkylin	http://mirrors.sangfor.org/nexus/repository
 https://mirrors.aliyun.com/opensuse/	http://mirrors.sangfor.com/nexus/repository/opensuse-aliyun/
 https://mirrors.aliyun.com/oracle/	http://mirrors.sangfor.com/nexus/repository/oracle/
 https://mirrors.aliyun.com/packman/suse/	http://mirrors.sangfor.org/nexus/repository/suse-aliyun/
-# https://mirrors.aliyun.com/pypi/	http://mirrors.sangfor.com/nexus/repository/pypi/
+https://mirrors.aliyun.com/pypi/	http://mirrors.sangfor.com/nexus/repository/pypi/
 https://mirrors.aliyun.com/rockylinux/	http://mirrors.sangfor.com/nexus/repository/rockylinux/
 https://mirrors.aliyun.com/ros/	http://mirrors.sangfor.com/nexus/repository/ubuntu-ros/
 https://mirrors.aliyun.com/rubygems/	http://mirrors.sangfor.com/nexus/repository/rubygems1/
 https://mirrors.aliyun.com/saltstack/	http://mirrors.sangfor.org/nexus/repository/saltstack/
-https://releases.ubuntu.com/	http://mirrors.sangfor.com/nexus/repository/ubuntu-releases/
+# Ubuntu Releases
 https://mirrors.aliyun.com/ubuntu-releases	http://mirrors.sangfor.com/nexus/repository/ubuntu-releases/
+https://releases.ubuntu.com/	http://mirrors.sangfor.com/nexus/repository/ubuntu-releases/
 https://mirrors.aliyun.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/ubuntu-aliyun/
 https://mirrors.aliyun.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/ubuntu-proxy/
 https://mirrors.aliyun.com/ubuntukylin/	http://mirrors.sangfor.com/nexus/repository/ubuntukylin/
@@ -249,6 +258,7 @@ https://mirrors.cloud.tencent.com/centos/	http://mirrors.sangfor.com/nexus/repos
 https://mirrors.cloud.tencent.com/gradle/	http://mirrors.sangfor.org/nexus/repository/gradle-distribution/
 https://mirrors.cmecloud.cn/bclinux	http://mirrors.sangfor.com/nexus/repository/bclinux/
 https://mirrors.ctyun.cn/ctyunos/	http://mirrors.sangfor.org/nexus/repository/ctyun-os/
+# Fedora Mirror Manager. Not working as expected.
 https://mirrors.fedoraproject.org	http://mirrors.sangfor.com/nexus/repository/mirrors-fedoraproject/
 https://mirrors.huaweicloud.com/bazel/	http://mirrors.sangfor.com/nexus/repository/bazel/
 https://mirrors.huaweicloud.com/centos-stream/9-stream/	http://mirrors.sangfor.org/nexus/repository/centos-9stream/
@@ -282,7 +292,7 @@ https://mirrors.ustc.edu.cn/winget-source/	http://mirrors.sangfor.org/nexus/repo
 https://mirrors.wlnmp.com/	http://mirrors.sangfor.com/nexus/repository/wlnmp/
 https://mirrors.wsyu.edu.cn/loongarch/archlinux	http://mirrors.sangfor.com/nexus/repository/archlinux-wsyu/
 https://modelers.cn/	http://mirrors.sangfor.org/nexus/repository/modelers/
-https://mvnrepository.com/	http://mirrors.sangfor.com/nexus/repository/artifact/
+# https://mvnrepository.com/	http://mirrors.sangfor.com/nexus/repository/artifact/
 https://mvnrepository.com/	http://mirrors.sangfor.com/nexus/repository/mvnrepository/
 https://nocalhost-docker.pkg.coding.net	http://mirrors.sangfor.com/nexus/repository/nocalhost/
 https://node-inspector.s3.amazonaws.com/	http://mirrors.sangfor.com/nexus/repository/npm-taobao-node-inspector/
