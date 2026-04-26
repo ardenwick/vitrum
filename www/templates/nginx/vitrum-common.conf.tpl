@@ -35,4 +35,4 @@ location = /404.html {
 }
 
 error_log  ${BASE}/nginx/repo_error.log notice;
-access_log ${BASE}/nginx/repo_access.log;
+access_log ${BASE}/nginx/repo_access.log full_scheme;

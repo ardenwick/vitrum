@@ -200,20 +200,24 @@ function generate_nginx_config()
     log_info "Generated Nginx config with ${entry_count} proxy map entries"
 
     # Top-level nginx.conf
-    unindent "
-        # Auto-generated — do not edit manually
+cat <<"EOF" | envsubst '${NGINX_CONF_DIR}' > "${NGINX_CONF_DIR}/nginx.conf"
+# Auto-generated — do not edit manually
 
-        worker_processes auto;
-        pid /run/vitrum-nginx.pid;
+worker_processes auto;
+pid /run/vitrum-nginx.pid;
 
-        events {
-            worker_connections 1024;
-        }
+events {
+    worker_connections 1024;
+}
 
-        http {
-            include ${NGINX_CONF_DIR}/vitrum-default.conf;
-        }
-    " > "${NGINX_CONF_DIR}/nginx.conf"
+http {
+    log_format full_scheme '$remote_addr - $remote_user [$time_local] '
+                        '"$request_method $scheme://$host$request_uri" '
+                        '$status $body_bytes_sent '
+                        '"$http_referer" "$http_user_agent"';
+    include ${NGINX_CONF_DIR}/vitrum-default.conf;
+}
+EOF
 }
 
 # Deploy Nginx natively (standalone binary)
