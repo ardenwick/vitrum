@@ -74,6 +74,15 @@ done
 
 check "Shared SAN fallback cert exists" test -f "$BASE/certs/server.crt"
 
+# --- Docker registry certs ---
+log_notify "Checking Docker registry certificates"
+docker_cert_count=$(find /etc/docker/certs.d -mindepth 2 -maxdepth 2 -name 'added_by_vitrum' 2>/dev/null | wc -l)
+check "Docker registry certs installed (${docker_cert_count} found)" test "$docker_cert_count" -gt 0
+for registry in ghcr.io registry-1.docker.io quay.io; do
+    check "Docker cert exists: $registry" test -f "/etc/docker/certs.d/$registry/ca.crt"
+    check "Docker cert marker exists: $registry" test -f "/etc/docker/certs.d/$registry/added_by_vitrum"
+done
+
 # --- HTTP/HTTPS connectivity ---
 log_notify "Checking connectivity"
 check "HTTP port 80 responds" 'curl -so /dev/null -w "%{http_code}" http://localhost/ | grep -qE "^[2-4]"'

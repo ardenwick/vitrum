@@ -108,8 +108,8 @@ function sign_cert()
 declare -fx sign_cert
 
 # Install a CA certificate into the system trust store.
-# Usage: install_ca <ca_cert_content>
-function install_ca()
+# Usage: install_system_ca <ca_cert_content>
+function install_system_ca()
 {
     local ca_cert="$1"
     if [ -d /usr/local/share/ca-certificates ]; then
@@ -128,6 +128,65 @@ function install_ca()
         log_warn "Unknown OS — manually install the CA certificate"
         echo "$ca_cert"
         return 1
+    fi
+}
+
+# Install VitrumCA into /etc/docker/certs.d/ for known Docker registries that are proxied.
+# Docker reads per-registry CAs from that directory without requiring a daemon restart.
+# Usage: install_docker_ca <ca_cert_content> [<registries>]
+#   registries — newline-separated host list; omit to derive from known_docker_registries
+#                intersected with load_nexus_proxied_url_pairs
+function install_docker_ca()
+{
+    local ca_cert="$1"
+    local registries="${2:-}"
+
+    if ! command -v docker &>/dev/null && [ ! -d /etc/docker ]; then
+        log_warn "Docker not found, skipping registry-specific CA installation"
+        return 0
+    fi
+
+    if [ -z "$registries" ]; then
+        # Remove stale markers from previous runs before computing the new set
+        find /etc/docker/certs.d -mindepth 2 -maxdepth 2 -name 'added_by_vitrum' 2>/dev/null | while read -r marker; do
+            local dir; dir=$(dirname "$marker")
+            rm -f "$dir/ca.crt" "$marker"
+            rmdir "$dir" 2>/dev/null || true
+        done
+        local known proxied
+        known=$(grep -v '^\s*#' "$wwwdir/known_docker_registries" | awk 'NF {print $1}')
+        proxied=$(load_nexus_proxied_url_pairs | awk '{print $1}' | sed -E 's|^https?://||; s|/.*||' | sort -u)
+        registries=$(comm -12 <(sort <<< "$known") <(sort <<< "$proxied"))
+    fi
+
+    local count=0
+    while read -r host; do
+        [ -z "$host" ] && continue
+        local cert_dir="/etc/docker/certs.d/$host"
+        mkdir -p "$cert_dir"
+        echo "$ca_cert" > "$cert_dir/ca.crt"
+        touch "$cert_dir/added_by_vitrum"
+        ((count++)) || :
+    done <<< "$registries"
+
+    log_info "Installed VitrumCA into /etc/docker/certs.d/ for $count registries"
+}
+
+# Wrapper: install CA into system trust store, then either restart Docker daemon
+# (if ALLOW_DOCKER_RESTART=true) or install per-registry certs into /etc/docker/certs.d/.
+# Usage: install_ca <ca_cert_content>
+function install_ca()
+{
+    local ca_cert="$1"
+    install_system_ca "$ca_cert"
+    if [[ "${ALLOW_DOCKER_RESTART:-false}" == true ]]; then
+        if command -v docker &>/dev/null || [ -d /etc/docker ]; then
+            log_info "Restarting Docker daemon to pick up new CA"
+            systemctl restart docker 2>/dev/null || service docker restart 2>/dev/null || \
+                log_warn "Could not restart Docker — run 'systemctl restart docker' manually"
+        fi
+    else
+        install_docker_ca "$ca_cert" "${docker_registries:-}"
     fi
 }
 

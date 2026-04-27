@@ -38,6 +38,17 @@ fi
 # Clean up any dangling symlinks in common cert directories
 rm -f /etc/ssl/certs/VitrumCA.{pem,crt} 2>/dev/null || true
 
+# --- 1b. Remove Docker registry CA certificates ---
+if [ -d /etc/docker/certs.d ]; then
+    log_info "Removing Vitrum Docker registry certificates"
+    find /etc/docker/certs.d -mindepth 2 -maxdepth 2 -name 'added_by_vitrum' | while read -r marker; do
+        dir=$(dirname "$marker")
+        rm -f "$dir/ca.crt" "$marker"
+        rmdir "$dir" 2>/dev/null || true
+    done
+    rmdir /etc/docker/certs.d 2>/dev/null || true
+fi
+
 # --- 2. Restore /etc/hosts and /etc/resolv.conf ---
 log_info "Restoring '/etc/hosts' (or '/etc/resolv.conf')"
 

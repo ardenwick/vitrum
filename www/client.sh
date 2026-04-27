@@ -17,16 +17,25 @@ function generate_integrate_client_script()
     local VITRUM_CA_CERT="$(cat "$BASE/ca/VitrumCA.pem")"
     local VITRUM_GIT_WRAPPER="$(cat "$wwwdir/../bin/git")"
 
+    local docker_registries
+    local _known _proxied
+    _known=$(grep -v '^\s*#' "$wwwdir/known_docker_registries" | awk 'NF {print $1}')
+    _proxied=$(load_nexus_proxied_url_pairs | awk '{print $1}' | sed -E 's|^https?://||; s|/.*||' | sort -u)
+    docker_registries=$(comm -12 <(sort <<< "$_known") <(sort <<< "$_proxied"))
+
     declare -x repr_VITRUM_SERVER="$(declare -p VITRUM_SERVER)"
     declare -x repr_VITRUM_CA_CERT="$(declare -p VITRUM_CA_CERT)"
     declare -x repr_VITRUM_GIT_WRAPPER="$(declare -p VITRUM_GIT_WRAPPER)"
     declare -x repr_domains="$(declare -p domains)"
+    declare -x repr_docker_registries="$(declare -p docker_registries)"
+    declare -x repr_install_system_ca="$(declare -f install_system_ca)"
+    declare -x repr_install_docker_ca="$(declare -f install_docker_ca)"
     declare -x repr_install_ca="$(declare -f install_ca)"
 
     envsubst '
         ${repr_VITRUM_SERVER} ${repr_VITRUM_CA_CERT} ${repr_VITRUM_GIT_WRAPPER}
         ${repr_domains} ${repr_misc} ${repr_dns}
-        ${repr_install_ca}
+        ${repr_docker_registries} ${repr_install_system_ca} ${repr_install_docker_ca} ${repr_install_ca}
         ${repr_logging}
     ' < "$wwwdir/templates/integrate_client.sh.tpl" > "$script_file"
 

@@ -11,6 +11,9 @@ ${repr_domains}
 
 ${repr_misc}
 ${repr_dns}
+${repr_docker_registries}
+${repr_install_system_ca}
+${repr_install_docker_ca}
 ${repr_install_ca}
 
 # Install a git wrapper script into the specified directory.
@@ -56,6 +59,7 @@ function configure_environments()
 # Client integrate logic
 # ==============================
 USE_DNS=${USE_DNS:-true}
+ALLOW_DOCKER_RESTART=${ALLOW_DOCKER_RESTART:-false}
 
 if [[ "$ASSUME_ROOT" != true && "$(id -u)" != 0 ]]; then
     log_fatal "Must run as root"
@@ -64,7 +68,7 @@ fi
 
 log_notify "Configuring this machine to use Vitrum server at $VITRUM_SERVER"
 
-log_info "Installing VitrumCA into system trust store"
+log_info "Installing VitrumCA into system trust store and configuring Docker"
 install_ca "$VITRUM_CA_CERT"
 
 mkdir -p /etc/vitrum

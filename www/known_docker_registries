@@ -1,0 +1,47 @@
+# Known Docker/OCI container registry hostnames.
+# install_docker_ca installs VitrumCA into /etc/docker/certs.d/<host>/ for each entry
+# that also appears as a proxied URL in nexus-proxied-urls.txt.
+
+# --- Docker Hub ---
+registry-1.docker.io
+hub-mirror.c.163.com
+hub.docker.com
+registry.docker-cn.com
+docker.m.daocloud.io
+
+# --- GitHub / Google / Microsoft ---
+ghcr.io
+ghcr.dockerproxy.com
+gcr.io
+mcr.microsoft.com
+
+# --- Red Hat / NVIDIA / Elastic ---
+quay.io
+nvcr.io
+docker.elastic.co
+registry.developers.crunchydata.com
+
+# --- Kubernetes ---
+registry.k8s.io
+
+# --- Alibaba Cloud ---
+registry.aliyuncs.com
+registry.cn-beijing.aliyuncs.com
+registry.cn-hangzhou.aliyuncs.com
+registry.cn-hongkong.aliyuncs.com
+registry.cn-qingdao.aliyuncs.com
+registry.cn-shanghai.aliyuncs.com
+higress-registry.cn-hangzhou.cr.aliyuncs.com
+spg-registry.cn-hangzhou.cr.aliyuncs.com
+
+# --- Tencent Cloud ---
+ccr.ccs.tencentyun.com
+
+# --- Volces / ByteDance ---
+aibrix-container-registry-cn-beijing.cr.volces.com
+
+# --- Other ---
+nocalhost-docker.pkg.coding.net
+registry.ollama.ai
+docker.n8n.io
+notdocker.xp.cn
