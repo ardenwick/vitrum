@@ -66,7 +66,6 @@ iex (curl http://<server-ip>/segregate_win).Content
 & 'C:\Program Files\vitrum\bin\segregate_win.ps1'
 ```
 
-
 如果使用 Git for Windows，在 Git Bash 中执行：
 
 ```bash
@@ -79,29 +78,23 @@ curl -sS http://<server-ip>/segregate | ASSUME_ROOT=true bash
 
 ### Docker 容器信任 CA
 
-客户端执行 `/integrate` 后，VitrumCA 存放在 `/etc/vitrum/VitrumCA.crt`。可挂载到容器中使用：
+`/integrate` 已将 VitrumCA 写入宿主机系统证书目录。直接挂载即可，不需在容器内做额外处理：
 
 ```bash
-docker run -v /etc/vitrum/VitrumCA.crt:/etc/vitrum/VitrumCA.crt:ro ...
+docker run -v /etc/ssl/certs:/etc/ssl/certs:ro ...
 ```
 
-容器内初始化 CA 信任（根据基础镜像选择）：
+主流发行版（Debian、Ubuntu、Alpine、RHEL 系）的 TLS 库均读取 `/etc/ssl/certs/`，容器挂载后继承宿主机的完整信任链。
 
-如果镜像内 _有_ `update-ca-certificates` / `update-ca-trust` 工具：
+如果镜像内带有第三方定制化证书，可以改为只挂载 Vitrum CA 证书，容器启动后再执行一次 `update-ca-trust` / `update-ca-certificates` 命令。
+
 ```bash
-# Debian/Ubuntu/Alpine
-cp /etc/vitrum/VitrumCA.crt /usr/local/share/ca-certificates/VitrumCA.crt && update-ca-certificates
-
-# RHEL/CentOS
-cp /etc/vitrum/VitrumCA.crt /etc/pki/ca-trust/source/anchors/VitrumCA.crt && update-ca-trust
-```
-
-如果镜像内 _没有_ `update-ca-certificates` / `update-ca-trust` 工具：
-```bash
-# Debian/Ubuntu/Alpine
-cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-certificates.crt
-# RHEL/CentOS
-cat /etc/vitrum/VitrumCA.crt >> /etc/ssl/certs/ca-bundle.crt
+# Debian/Ubuntu
+docker run --rm -it -v /etc/vitrum/VitrumCA.crt:/usr/local/share/ca-certificates/VitrumCA.crt ubuntu:22.04 bash -c "
+    # 安装 ca-certificates 之后会自动更新 VitrumCA 证书到 /etc/ssl/certs/ 目录
+    apt-get -qq update && apt-get install -qqy ca-certificates curl >/dev/null;
+    curl https://github.com | wc -l
+"
 ```
 
 ### Kubernetes 集群接入
