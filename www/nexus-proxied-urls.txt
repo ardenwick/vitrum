@@ -396,7 +396,8 @@ https://static.rust-lang.org	http://mirrors.sangfor.org/nexus/repository/rust-la
 https://storage.googleapis.com/	http://mirrors.sangfor.org/nexus/repository/flutter/
 https://storage.googleapis.com/seldon-charts	http://mirrors.sangfor.com/nexus/repository/seldon-charts/
 https://subnet.min.io/	http://mirrors.sangfor.com/nexus/repository/minio/
-https://sum.golang.org/	http://mirrors.sangfor.org/nexus/repository/go-proxy-sum/
+# https://sum.golang.org/	http://mirrors.sangfor.org/nexus/repository/go-proxy-sum/
+https://sum.golang.org/	http://mirrors.sangfor.org/nexus/repository/golang-sum/
 https://swr.cn-north-4.myhuaweicloud.com/	http://mirrors.sangfor.org/nexus/repository/myhuaweicloud-swr.cn-north-4/
 https://swr.cn-south-1.myhuaweicloud.com/	http://mirrors.sangfor.org/nexus/repository/swr-huaweicloud/
 https://traefik.github.io/charts/	http://mirrors.sangfor.com/nexus/repository/charts/
@@ -424,3 +425,5 @@ https://release-assets.githubusercontent.com/	http://mirrors.sangfor.org/nexus/r
 https://keyserver.ubuntu.com	http://keyserver-ubuntu.mirrors.sangfor.org/
 https://downloads.claude.ai/	http://mirrors.sangfor.org/nexus/repository/claude-downloads/
 https://cdn-community-packages.deepin.com/deepin/	http://mirrors.sangfor.org/nexus/repository/deepin-cdn-community-packages/
+https://mirrors.aliyun.com/golang/	http://proxy.mirrors.sangfor.org/golang/
+https://proxy.golang.org/	http://mirrors.sangfor.org/nexus/repository/go-proxy-group/
