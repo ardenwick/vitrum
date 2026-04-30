@@ -14,6 +14,8 @@ map "$is_args$args" $safe_args {
     "~^\?(.+)$" "@3f$1";
 }
 
+include ${NGINX_CONF_DIR}/vitrum-centos-mirrorlist.conf;
+
 ${domain_blocks}
 
 # Default fallback server block (shared SAN cert)

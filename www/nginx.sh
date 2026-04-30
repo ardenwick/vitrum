@@ -78,6 +78,7 @@ function build_domain_server_blocks()
     local domains_with_scheme_and_port="$1"
     local entry_count=0
     local processed_count=0
+    local ignored_domain_names=('mirrorlist.centos.org')
 
     # Count for logging
     [[ -n "$domains_with_scheme_and_port" ]] && entry_count=$(echo "$domains_with_scheme_and_port" | grep -c .)
@@ -99,6 +100,11 @@ function build_domain_server_blocks()
             continue
         fi
 
+        # Skip domains with dedicated server blocks elsewhere (e.g. vitrum-centos-mirrorlist.conf)
+        if [[ " ${ignored_domain_names[*]} " =~ " $domain " ]]; then
+            continue
+        fi
+
         ((++processed_count))
 
         local ssl_suffix=" ssl"
@@ -106,42 +112,7 @@ function build_domain_server_blocks()
 
         local listen_directive="listen ${port}${ssl_suffix};"
 
-        # Special handling for CentOS mirrorlist
-        if [[ "$domain" == "mirrorlist.centos.org" ]]; then
-            cat <<BLOCK
-
-server {
-    ${listen_directive}
-    server_name ${domain};
-    ssl_certificate     ${cert_dir}/server.crt;
-    ssl_certificate_key ${cert_dir}/server.key;
-    include ${NGINX_CONF_DIR}/vitrum-common.conf;
-
-    # CentOS mirrorlist redirection rules
-    location = / {
-        default_type text/plain;
-
-        # Parse query parameters
-        set \$releasever "";
-        set \$basearch "";
-        set \$repo "";
-        if (\$args ~* "release=([^&]+)") { set \$releasever \$1; }
-        if (\$args ~* "arch=([^&]+)") { set \$basearch \$1; }
-        if (\$args ~* "repo=([^&]+)") { set \$repo \$1; }
-
-        # Return appropriate mirror URL based on releasever
-        if (\$releasever = "7") {
-            return 200 "http://mirrors.sangfor.org/nexus/repository/centos-proxy/\$releasever/\$repo/\$basearch/\n";
-        }
-        if (\$releasever = "8") {
-            return 200 "http://mirrors.sangfor.com/nexus/repository/centos-vault/8.5.2111/\$repo/\$basearch/os/\n";
-        }
-        return 200 "";
-    }
-}
-BLOCK
-        else
-            cat <<BLOCK
+        cat <<BLOCK
 
 server {
     ${listen_directive}
@@ -151,7 +122,6 @@ server {
     include ${NGINX_CONF_DIR}/vitrum-common.conf;
 }
 BLOCK
-        fi
     done <<< "$domains_with_scheme_and_port"
 
     [[ $entry_count -gt 0 ]] && log_debug "build_domain_server_blocks: processed $processed_count of $entry_count domains"
@@ -182,6 +152,7 @@ function generate_nginx_config()
 
     # TODO: make `RESOLVER` same as vitrum-coredns-local listen address
     cat "$wwwdir/templates/nginx/vitrum-common.conf.tpl" | envsubst '${BASE} ${RESOLVER}' > "${NGINX_CONF_DIR}/vitrum-common.conf"
+    envsubst '${NGINX_CONF_DIR}' < "$wwwdir/templates/nginx/vitrum-centos-mirrorlist.conf.tpl" > "${NGINX_CONF_DIR}/vitrum-centos-mirrorlist.conf"
 
     # Assemble main config
     local sorted_entries
