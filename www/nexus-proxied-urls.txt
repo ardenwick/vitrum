@@ -364,7 +364,7 @@ https://repo.hortonworks.com/content/repositories/releases/	http://mirrors.sangf
 https://repo.huaweicloud.com/	http://mirrors.sangfor.org/nexus/repository/huaweicloud/
 https://repo.huaweicloud.com/repository/maven/	http://mirrors.sangfor.org/nexus/repository/maven-huawei/
 https://repo.huaweicloud.com/repository/maven/huaweicloudsdk/	http://mirrors.sangfor.org/nexus/repository/maven-huawei-cloude/
-https://repo.huaweicloud.com/repository/nuget/v3/index.json	http://mirrors.sangfor.com/nexus/repository/nuget-v3/
+# https://repo.huaweicloud.com/repository/nuget/v3/index.json	http://mirrors.sangfor.com/nexus/repository/nuget-v3/
 https://repo.jenkins-ci.org/artifactory/public/	http://mirrors.sangfor.com/nexus/repository/jenkins-ci/
 https://repo.maven.apache.org/maven2/	http://mirrors.sangfor.com/nexus/repository/maven-repo/
 https://repo.radeon.com	http://mirrors.sangfor.org/nexus/repository/radeon/

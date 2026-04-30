@@ -185,7 +185,8 @@ http {
     log_format full_scheme '$remote_addr - $remote_user [$time_local] '
                         '"$request_method $scheme://$host$request_uri" '
                         '$status $body_bytes_sent '
-                        '"$http_referer" "$http_user_agent"';
+                        '"$http_referer" "$http_user_agent" '
+                        'nexus="$nexus_backend"';
     include ${NGINX_CONF_DIR}/vitrum-default.conf;
 }
 EOF
