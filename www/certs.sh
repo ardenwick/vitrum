@@ -236,7 +236,7 @@ V3_CA_EOF
 
 function generate_all_certs()
 {
-    local domains=$1
+    local domains_with_scheme_and_port=$1
     local ca_dir="$BASE/ca"
     local certs_dir="$BASE/certs"
 
@@ -249,10 +249,10 @@ function generate_all_certs()
     fi
     rm -rf "$certs_dir" && mkdir -p "$certs_dir"
 
-    # Per-domain certs (parallel)
+    # Per-domain certs (parallel, HTTPS only)
     log_info "Generating per-domain certificates..."
     local uniq_clean_domains
-    uniq_clean_domains=$(printf '%s\n' $domains | sed 's/:.*$//' | sort -u)
+    uniq_clean_domains=$(echo "$domains_with_scheme_and_port" | grep '^https://' | sed -re 's|^https://([^/:?]+).*|\1|' | sort -u)
     echo "$uniq_clean_domains" | xargs -P "$(nproc)" -I{} bash -c 'generate_domain_cert "{}"'
     local domain_cert_failures
     domain_cert_failures=$(echo "$uniq_clean_domains" | while read d; do [[ -f "$certs_dir/domains/$d/server.crt" ]] || echo fail; done | wc -l)

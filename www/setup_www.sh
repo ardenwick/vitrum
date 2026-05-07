@@ -20,7 +20,7 @@ download_nssm_binary "$BASE/bin" & pid_nssm=$!
 update_etc_hosts $MY_IP "$domains"
 
 source "$mydir/certs.sh"
-generate_all_certs "$domains"
+generate_all_certs "$domains_with_scheme_and_port"
 log_info "Installing CA to system trust store..."
 install_ca "$(cat "$BASE/ca/VitrumCA.pem")"
 
