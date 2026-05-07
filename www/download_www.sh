@@ -75,7 +75,7 @@ fi
 if [[ "$1" == "-l" ]]; then
     if [[ -f "$2" ]]; then
         while IFS= read -r url || [[ -n "$url" ]]; do
-            [[ -z "$url" || "$url" =~ ^# ]] && continue
+            [[ -n "$url" && ! "$url" =~ ^# ]] || continue
             download_url "$url"
         done < <(tr -d '\r' < "$2")
     else

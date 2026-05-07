@@ -161,7 +161,7 @@ function install_docker_ca()
 
     local count=0
     while read -r host; do
-        [ -z "$host" ] && continue
+        [ -n "$host" ] || continue
         local cert_dir="/etc/docker/certs.d/$host"
         mkdir -p "$cert_dir"
         echo "$ca_cert" > "$cert_dir/ca.crt"

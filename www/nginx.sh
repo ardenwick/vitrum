@@ -18,7 +18,7 @@ function build_proxy_map_entries()
     while IFS= read -r line || [[ -n "$line" ]]; do
         ((line_num++)) || :
 
-        [[ -z "$line" || "$line" =~ ^[[:space:]]*$ || "$line" =~ ^# ]] && continue
+        [[ -n "$line" && ! "$line" =~ ^[[:space:]]*$ && ! "$line" =~ ^# ]] || continue
 
         local original_url=$(echo "$line" | awk '{print $1}'); # original_url="${original_url%%/}/"
         local nexus_url=$(echo "$line" | awk '{print $2}'); # nexus_url="${nexus_url%%/}/"
@@ -84,7 +84,7 @@ function build_domain_server_blocks()
     [[ -n "$domains_with_scheme_and_port" ]] && entry_count=$(echo "$domains_with_scheme_and_port" | grep -c .)
 
     while IFS= read -r entry; do
-        [[ -z "$entry" ]] && continue
+        [[ -n "$entry" ]] || continue
 
         local scheme domain port
         read -r scheme domain port <<<"$(echo "$entry" | tr ':/' '  ')"
@@ -94,7 +94,7 @@ function build_domain_server_blocks()
         }
 
         # Only HTTPS domains need per-domain server blocks
-        [[ "$scheme" != "https" ]] && continue
+        [[ "$scheme" == "https" ]] || continue
 
         # Skip domains with dedicated server blocks elsewhere (e.g. vitrum-centos-mirrorlist.conf)
         if [[ " ${ignored_domain_names[*]} " =~ " $domain " ]]; then

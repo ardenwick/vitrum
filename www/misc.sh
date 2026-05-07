@@ -167,7 +167,7 @@ function rewrite_url()
     local pairs
     pairs=$(load_nexus_proxied_url_pairs 2>/dev/null) || { echo "$url"; return; }
     while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ -z "$line" ]] && continue
+        [[ -n "$line" ]] || continue
         local original=$(echo "$line" | awk '{print $1}')
         if [[ "$url" == "$original"* ]]; then
             local nexus=$(echo "$line" | awk '{print $2}')
@@ -243,7 +243,7 @@ function generate_ip_host_pairs()
 {
     local ip=$1 domains=$2
     for domain in $domains; do
-        [[ -z "$domain" || "$domain" =~ ^# ]] && continue
+        [[ -n "$domain" && ! "$domain" =~ ^# ]] || continue
         echo "$ip ${domain%%:*}"
     done
 }
