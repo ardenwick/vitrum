@@ -143,6 +143,9 @@ function setup_public_dns()
     local conf_dir="/etc/vitrum/coredns"
     mkdir -p "$conf_dir"
 
+    local log_file="/var/log/vitrum/coredns-public.log"
+    mkdir -p "$(dirname "$log_file")"
+
     # Server Corefile: hosts only, no forwarding
     unindent "
         .:53 {
@@ -170,10 +173,24 @@ Restart=always
 RestartSec=5
 CPUQuota=500%
 MemoryMax=1G
+StandardOutput=append:$log_file
+StandardError=append:$log_file
 
 [Install]
 WantedBy=multi-user.target
 "
+
+    cat > /etc/logrotate.d/vitrum-coredns-public <<EOF
+$log_file {
+    size 10M
+    rotate 5
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}
+EOF
 
     log_info "Public restricted CoreDNS running on $MY_IP:53"
 }
@@ -226,6 +243,9 @@ function setup_local_coredns()
     local conf_dir="/etc/vitrum/coredns"
     mkdir -p "$conf_dir"
 
+    local log_file="/var/log/vitrum/coredns-local.log"
+    mkdir -p "$(dirname "$log_file")"
+
     # Client Corefile: try Vitrum server first, then upstream
     unindent "
         .:53 {
@@ -253,10 +273,24 @@ Restart=always
 RestartSec=5
 CPUQuota=500%
 MemoryMax=1G
+StandardOutput=append:$log_file
+StandardError=append:$log_file
 
 [Install]
 WantedBy=multi-user.target
 "
+
+    cat > /etc/logrotate.d/vitrum-coredns-local <<EOF
+$log_file {
+    size 10M
+    rotate 5
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}
+EOF
 
     log_info "Local CoreDNS running on $bind_ip:53 (forwards to $VITRUM_SERVER then $upstream)"
 }
@@ -291,6 +325,7 @@ function teardown_local_dns()
     remove_systemd_service vitrum-coredns-local
 
     rm -f /usr/local/share/vitrum/bin/coredns
+    rm -f /etc/logrotate.d/vitrum-coredns-local
 
     del_vitrum_section '/etc/resolv.conf' '###' 2>/dev/null || true
     rm -rf /etc/vitrum/coredns
@@ -301,6 +336,7 @@ function teardown_public_dns()
 {
     remove_systemd_service vitrum-coredns-public
 
+    rm -f /etc/logrotate.d/vitrum-coredns-public
     rm -f /etc/vitrum/coredns/Corefile-public-restricted
 }
 

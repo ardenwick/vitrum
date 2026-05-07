@@ -75,6 +75,7 @@ done
 # --- 5. Remove CoreDNS service ---
 remove_systemd_service vitrum-coredns-local
 rm -f /usr/local/share/vitrum/bin/coredns
+rm -f /etc/logrotate.d/vitrum-coredns-local
 
 rm -rf /etc/vitrum
 

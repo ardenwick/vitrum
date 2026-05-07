@@ -240,5 +240,20 @@ function install_nginx_native() {
         WantedBy=multi-user.target
     ")"
 
+    cat > /etc/logrotate.d/vitrum-nginx <<EOF
+${BASE}/nginx/repo_access.log ${BASE}/nginx/repo_error.log {
+    size 10M
+    rotate 5
+    compress
+    delaycompress
+    missingok
+    notifempty
+    sharedscripts
+    postrotate
+        /bin/kill -USR1 \$(cat /run/vitrum-nginx.pid 2>/dev/null) 2>/dev/null || true
+    endscript
+}
+EOF
+
     log_info "Nginx is running (native)"
 }

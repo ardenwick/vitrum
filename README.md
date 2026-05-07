@@ -195,4 +195,6 @@ vitrum/
 
 ## 技术栈
 
-纯 Bash/Shell。外部依赖：OpenSSL、jq、wget/curl、envsubst。CoreDNS 和 Nginx 由脚本自动下载二进制文件。
+仅 Bash/Shell。外部依赖：OpenSSL、jq、wget/curl、envsubst。CoreDNS 和 Nginx 等二进制文件由服务端部署脚本下载。
+
+**日志轮转**：`/integrate` 脚本会在 `/etc/logrotate.d/` 写入日志轮转配置。但 `logrotate` 并非 systemd 的依赖项，在精简镜像或最小化安装的系统上可能不存在，日志文件可能持续增长。
