@@ -68,11 +68,11 @@ function build_proxy_map_entries()
     echo "$map_entries" | sort -t'|' -k2,2 -k1,1nr | awk -F'|' '{print "    "$3}' | sed '/^[[:space:]]*$/d'
 }
 
-# Build per-domain server blocks for domains that have a per-domain cert.
+# Build per-domain SSL server blocks for HTTPS domains that have a per-domain cert.
 # Inputs: $1 - newline-separated entries (from load_domains_with_scheme_and_port)
 #         e.g.: "http://example.com:80\nhttps://example.com:443\n"
 # Outputs nginx server block text to stdout.
-# Skips domains without certificates in $BASE/certs/domains/
+# HTTP domains are skipped; HTTPS domains whose cert generation failed use the shared SAN fallback.
 function build_domain_server_blocks()
 {
     local domains_with_scheme_and_port="$1"
@@ -93,29 +93,27 @@ function build_domain_server_blocks()
             continue
         }
 
-        # Check for per-domain certificate
-        local cert_dir="$BASE/certs/domains/$domain"
-        if [[ ! -f "$cert_dir/server.crt" ]]; then
-            log_debug "build_domain_server_blocks: no cert found for $domain, skipping"
-            continue
-        fi
+        # Only HTTPS domains need per-domain server blocks
+        [[ "$scheme" != "https" ]] && continue
 
         # Skip domains with dedicated server blocks elsewhere (e.g. vitrum-centos-mirrorlist.conf)
         if [[ " ${ignored_domain_names[*]} " =~ " $domain " ]]; then
             continue
         fi
 
+        # Skip if cert generation failed; such domains fall through to the shared SAN fallback
+        local cert_dir="$BASE/certs/domains/$domain"
+        if [[ ! -f "$cert_dir/server.crt" ]]; then
+            log_debug "build_domain_server_blocks: no cert for $domain, using shared SAN fallback"
+            continue
+        fi
+
         ((++processed_count))
-
-        local ssl_suffix=" ssl"
-        [[ "$scheme" == "https" ]] || ssl_suffix=""
-
-        local listen_directive="listen ${port}${ssl_suffix};"
 
         cat <<BLOCK
 
 server {
-    ${listen_directive}
+    listen ${port} ssl;
     server_name ${domain};
     ssl_certificate     ${cert_dir}/server.crt;
     ssl_certificate_key ${cert_dir}/server.key;
