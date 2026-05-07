@@ -45,7 +45,7 @@ function build_proxy_map_entries()
         local orig_path=$(echo "$original_url" | sed -re 's|https?://[^/]+(/.*)$|\1|; t; s|.*||')
         [[ -z "$orig_path" ]] && orig_path="/"
 
-        local escaped_domain=$(echo "$orig_domain" | sed 's/\./\\./g')
+        local escaped_domain=$(echo "$orig_domain" | tr '[:upper:]' '[:lower:]' | sed 's/\./\\./g')
         local escaped_path=$(echo "$orig_path" | sed 's/\./\\./g')
 
         local nexus_base="$nexus_url"
