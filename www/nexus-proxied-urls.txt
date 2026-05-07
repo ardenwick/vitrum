@@ -27,9 +27,8 @@ http://mirror.isoc.org.il/	http://mirrors.sangfor.com/nexus/repository/isoc-prox
 http://mirror.xmission.com/jenkins/	http://mirrors.sangfor.com/nexus/repository/jenkins/
 http://mirrorlist.kylinsec.com.cn:8888/	http://mirrors.sangfor.org/nexus/repository/kylinsec/
 http://mirrors.163.com/archlinux/	http://mirrors.sangfor.com/nexus/repository/archlinux/
-http://mirrors.163.com/cpan/	http://mirrors.sangfor.com/nexus/repository/cpan/
 http://mirrors.163.com/debian-archive/	http://mirrors.sangfor.com/nexus/repository/debian-163/
-http://mirrors.163.com/debian-archive/	http://mirrors.sangfor.com/nexus/repository/debian-archive/
+# http://mirrors.163.com/debian-archive/	http://mirrors.sangfor.com/nexus/repository/debian-archive/
 http://mirrors.163.com/debian-security/	http://mirrors.sangfor.com/nexus/repository/debian-1632/
 http://mirrors.163.com/gentoo-portage/	http://mirrors.sangfor.com/nexus/repository/gentoo-portage/
 http://mirrors.aliyun.com/alpine/	http://mirrors.sangfor.com/nexus/repository/alpine/
@@ -122,8 +121,6 @@ https://community-packages.deepin.com/beige/	http://mirrors.sangfor.org/nexus/re
 https://community-packages.deepin.com/deepin/	http://mirrors.sangfor.com/nexus/repository/deepin/
 https://community-packages.deepin.com/driver-23/	http://mirrors.sangfor.org/nexus/repository/community-packages-driver/
 https://copr-be.cloud.fedoraproject.org/	http://mirrors.sangfor.com/nexus/repository/copr-be-proxy/
-https://crates-io.proxy.ustclug.org/api/v1/crates/	http://mirrors.sangfor.org/nexus/repository/crates-io-proxy/
-https://crates.io/	http://mirrors.sangfor.com/nexus/repository/crates-io/
 https://crpi-4crprmm5baj1v8iv.cn-hangzhou.personal.cr.aliyuncs.com	http://mirrors.sangfor.org/nexus/repository/aliyuncs-crpi-4crprmm5baj1v8iv/
 https://deepflowio.github.io/deepflow	http://mirrors.sangfor.com/nexus/repository/deepflow/
 https://developer.download.nvidia.com/	http://mirrors.sangfor.com/nexus/repository/developer-nvidia/
@@ -174,12 +171,14 @@ https://helm.coder.com/v2/	http://mirrors.sangfor.org/nexus/repository/coder-hel
 https://helm.kubeshark.co/	http://mirrors.sangfor.com/nexus/repository/helm-kubeshark/
 https://helm.linkerd.io/stable	http://mirrors.sangfor.org/nexus/repository/helm-linkerd/
 https://helm.releases.hashicorp.com/	http://mirrors.sangfor.org/nexus/repository/helm-hashicorp/
-https://hf-mirror.com/	http://mirrors.sangfor.org/nexus/repository/hf-mirror/
 https://higress-registry.cn-hangzhou.cr.aliyuncs.com/	http://mirrors.sangfor.org/nexus/repository/higress-registry/
 https://higress.cn/helm-charts/	http://mirrors.sangfor.org/nexus/repository/higress-helm/
 https://hub-mirror.c.163.com/	http://mirrors.sangfor.com/nexus/repository/docker-163/
 https://hub.docker.com/r/chuanqi327/gbase	http://mirrors.sangfor.org/nexus/repository/hub-docker-chuanqi/
 https://huggingface.co/	https://mirrors.sangfor.com/huggingface-co/
+# https://cdn-lfs.huggingface.co/	http://mirrors.sangfor.com/huggingface-lfs/
+# https://cdn-lfs-us-1.huggingface.co/	http://mirrors.sangfor.com/huggingface-lfs/
+https://hf-mirror.com/	http://mirrors.sangfor.org/nexus/repository/hf-mirror/
 https://iso.yunion.cn/centos	http://mirrors.sangfor.com/nexus/repository/centos-yunion/
 https://iso.yunion.cn/kylin/	http://mirrors.sangfor.org/nexus/repository/kylin-yum/
 https://istio-release.storage.googleapis.com/charts	http://mirrors.sangfor.org/nexus/repository/istio-release/
@@ -222,6 +221,8 @@ https://mirrors.aliyun.com/composer/	http://mirrors.sangfor.com/nexus/repository
 https://mirrors.aliyun.com/CPAN/	http://mirrors.sangfor.com/nexus/repository/aliyun-cpan/
 http://www.cpan.org/	http://mirrors.sangfor.com/nexus/repository/aliyun-cpan/
 https://www.cpan.org/	http://mirrors.sangfor.com/nexus/repository/aliyun-cpan/
+http://mirrors.163.com/cpan/	http://mirrors.sangfor.com/nexus/repository/cpan/
+
 https://mirrors.aliyun.com/cygwin/	http://mirrors.sangfor.com/nexus/repository/cygwin/
 https://mirrors.aliyun.com/debian-cd/	http://mirrors.sangfor.org/nexus/repository/debian-cd/
 https://mirrors.aliyun.com/debian-ports/	http://mirrors.sangfor.org/nexus/repository/aliyun-debian-ports/
@@ -250,7 +251,7 @@ https://mirrors.aliyun.com/saltstack/	http://mirrors.sangfor.org/nexus/repositor
 https://mirrors.aliyun.com/ubuntu-releases	http://mirrors.sangfor.com/nexus/repository/ubuntu-releases/
 https://releases.ubuntu.com/	http://mirrors.sangfor.com/nexus/repository/ubuntu-releases/
 https://mirrors.aliyun.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/ubuntu-aliyun/
-https://mirrors.aliyun.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/ubuntu-proxy/
+# https://mirrors.aliyun.com/ubuntu/	http://mirrors.sangfor.com/nexus/repository/ubuntu-proxy/
 https://mirrors.aliyun.com/ubuntukylin/	http://mirrors.sangfor.com/nexus/repository/ubuntukylin/
 https://mirrors.bfsu.edu.cn/opensuse/distribution/openSUSE-current/repo/oss/	http://mirrors.sangfor.org/nexus/repository/bfssu-openSUSE/
 https://mirrors.cloud.tencent.com/centos-vault/	http://mirrors.sangfor.com/nexus/repository/vault/
@@ -282,11 +283,19 @@ https://mirrors.tuna.tsinghua.edu.cn/kubernetes/	http://mirrors.sangfor.org/nexu
 https://mirrors.tuna.tsinghua.edu.cn/linuxbrew-bottles/	http://mirrors.sangfor.com/nexus/repository/linuxbrew-bottles/
 https://mirrors.tuna.tsinghua.edu.cn/mongodb/	http://mirrors.sangfor.org/nexus/repository/tsinghua-mongodb/
 https://mirrors.tuna.tsinghua.edu.cn/proxmox/	http://mirrors.sangfor.com/nexus/repository/proxmox/
-https://mirrors.ustc.edu.cn/crates.io-index/	http://mirrors.sangfor.com/nexus/repository/rust-crates/
+# Rust
+https://index.crates.io/	http://mirrors.sangfor.org/nexus/repository/rsp/
+http://mirrors.ustc.edu.cn/crates.io-index/	http://mirrors.sangfor.org/nexus/repository/rsp/
+# https://mirrors.ustc.edu.cn/crates.io-index/	http://mirrors.sangfor.com/nexus/repository/rust-crates/ # Please use git to access this link
+https://crates-io.proxy.ustclug.org/api/v1/crates/	http://mirrors.sangfor.org/nexus/repository/crates-io-proxy/
+https://crates.io/	http://mirrors.sangfor.com/nexus/repository/crates-io/
+https://rsproxy.cn/	http://mirrors.sangfor.com/nexus/repository/rsproxy/
+https://static.rust-lang.org/	http://mirrors.sangfor.org/nexus/repository/rust-lang-all/
+https://mirrors.ustc.edu.cn/rust-static/	http://mirrors.sangfor.org/nexus/repository/rust-static/
+
 https://mirrors.ustc.edu.cn/docker-ce/	http://mirrors.sangfor.org/nexus/repository/docker-ce-ustc/
 https://mirrors.ustc.edu.cn/elpa/	http://mirrors.sangfor.org/nexus/repository/ustc-elpa/
 https://mirrors.ustc.edu.cn/msys2/	http://mirrors.sangfor.com/nexus/repository/msys2-ustc/
-https://mirrors.ustc.edu.cn/rust-static/	http://mirrors.sangfor.org/nexus/repository/rust-static/
 https://mirrors.ustc.edu.cn/ubuntu-ports/	http://mirrors.sangfor.com/nexus/repository/ubuntu-arm/
 https://mirrors.ustc.edu.cn/winget-source/	http://mirrors.sangfor.org/nexus/repository/winget-source/
 https://mirrors.wlnmp.com/	http://mirrors.sangfor.com/nexus/repository/wlnmp/
@@ -315,8 +324,8 @@ https://pkg.FreeBSD.org/	http://mirrors.sangfor.org/nexus/repository/FreeBSD-pkg
 https://pkg.ltec.ch/	http://mirrors.sangfor.org/nexus/repository/ltec-pkg/
 https://playwright.azureedge.net/	http://mirrors.sangfor.org/nexus/repository/playwright/
 https://plugins.gradle.org/m2/	http://mirrors.sangfor.com/nexus/repository/gradle/
-https://plugins.gradle.org/m2/	http://mirrors.sangfor.com/nexus/repository/m2/
-https://plugins.gradle.org/m2/	http://mirrors.sangfor.com/nexus/repository/m3/
+# https://plugins.gradle.org/m2/	http://mirrors.sangfor.com/nexus/repository/m2/
+# https://plugins.gradle.org/m2/	http://mirrors.sangfor.com/nexus/repository/m3/
 https://plugins.jetbrains.com	http://mirrors.sangfor.org/nexus/repository/jetbrains-plugins/
 https://ppa.launchpadcontent.net/	http://mirrors.sangfor.org/nexus/repository/launchpadcontent/
 https://prelert-artifacts.s3.amazonaws.com	http://mirrors.sangfor.com/nexus/repository/prelert-artifacts/
@@ -348,13 +357,13 @@ https://registry.cn-shanghai.aliyuncs.com/	http://mirrors.sangfor.com/nexus/repo
 https://registry.developers.crunchydata.com	http://mirrors.sangfor.com/nexus/repository/docker-crunchydata/
 https://registry.docker-cn.com	http://mirrors.sangfor.com/nexus/repository/docker-china/
 https://registry.k8s.io/	http://mirrors.sangfor.org/nexus/repository/registry-k8s/
-https://registry.npm.taobao.org	http://mirrors.sangfor.com/nexus/repository/cnpm/
+# https://registry.npm.taobao.org/	http://mirrors.sangfor.com/nexus/repository/cnpm/
 https://registry.npm.taobao.org/	http://mirrors.sangfor.com/nexus/repository/npm-proxy/
 https://registry.npmjs.org	http://mirrors.sangfor.com/nexus/repository/npm/
 https://registry.npmmirror.com	http://mirrors.sangfor.com/nexus/repository/npm-proxy2/
 https://registry.ollama.ai	http://mirrors.sangfor.org/nexus/repository/ollama_ai/
 https://registry.terraform.io	http://mirrors.sangfor.com/nexus/repository/terraform/
-https://registry.yarnpkg.com	http://mirrors.sangfor.com/nexus/repository/yarnpkg-proxy/
+# https://registry.yarnpkg.com	http://mirrors.sangfor.com/nexus/repository/yarnpkg-proxy/
 https://registry.yarnpkg.com/	http://mirrors.sangfor.com/nexus/repository/npm-yarnpkg/
 https://repo.ctyun.cn/	http://mirrors.sangfor.org/nexus/repository/ctyun/
 https://repo.ctyun.cn/hostos/ctyunos-2.0.1/	http://mirrors.sangfor.org/nexus/repository/ctyun-hostos/
@@ -364,7 +373,10 @@ https://repo.hortonworks.com/content/repositories/releases/	http://mirrors.sangf
 https://repo.huaweicloud.com/	http://mirrors.sangfor.org/nexus/repository/huaweicloud/
 https://repo.huaweicloud.com/repository/maven/	http://mirrors.sangfor.org/nexus/repository/maven-huawei/
 https://repo.huaweicloud.com/repository/maven/huaweicloudsdk/	http://mirrors.sangfor.org/nexus/repository/maven-huawei-cloude/
+# NuGet v3
 # https://repo.huaweicloud.com/repository/nuget/v3/index.json	http://mirrors.sangfor.com/nexus/repository/nuget-v3/
+https://repo.huaweicloud.com/repository/nuget/v3/	http://mirrors.sangfor.com/nexus/repository/nuget-v3/
+https://api.nuget.org/v3/	http://mirrors.sangfor.com/nexus/repository/nuget-v3/
 https://repo.jenkins-ci.org/artifactory/public/	http://mirrors.sangfor.com/nexus/repository/jenkins-ci/
 https://repo.maven.apache.org/maven2/	http://mirrors.sangfor.com/nexus/repository/maven-repo/
 https://repo.radeon.com	http://mirrors.sangfor.org/nexus/repository/radeon/
@@ -380,7 +392,6 @@ https://repository.kyligence.io/repository/maven-public/	http://mirrors.sangfor.
 https://repository.springsource.com/maven	http://mirrors.sangfor.com/nexus/repository/maven-springsource/
 https://resources.ovirt.org/	http://mirrors.sangfor.com/nexus/repository/ovirt-proxy/
 https://rpm.nodesource.com/	http://mirrors.sangfor.org/nexus/repository/nodesource-rpm/
-https://rsproxy.cn	http://mirrors.sangfor.com/nexus/repository/rsproxy/
 https://rubygems.manageiq.org/	http://mirrors.sangfor.org/nexus/repository/rubygems/
 https://shardingsphere.apache.org/charts	http://mirrors.sangfor.org/nexus/repository/sharding_charts/
 https://softcenter-all.os.nfschina.com/	http://mirrors.sangfor.org/nexus/repository/nfschina-softcenter/
@@ -392,7 +403,6 @@ https://sonatype-nexus-community.github.io/pytorch-pypi/whl/cu128/	http://mirror
 https://sonatype-nexus-community.github.io/pytorch-pypi/whl/cu129/	http://mirrors.sangfor.org/nexus/repository/pytorch-community-pypi-cu129/
 https://sonatype-nexus-community.github.io/pytorch-pypi/whl/cu130/	http://mirrors.sangfor.org/nexus/repository/pytorch-pypi-cu130/
 https://spg-registry.cn-hangzhou.cr.aliyuncs.com	http://mirrors.sangfor.org/nexus/repository/docker-cn-hangzhou/
-https://static.rust-lang.org	http://mirrors.sangfor.org/nexus/repository/rust-lang-all/
 https://storage.googleapis.com/	http://mirrors.sangfor.org/nexus/repository/flutter/
 https://storage.googleapis.com/seldon-charts	http://mirrors.sangfor.com/nexus/repository/seldon-charts/
 https://subnet.min.io/	http://mirrors.sangfor.com/nexus/repository/minio/
@@ -404,7 +414,7 @@ https://traefik.github.io/charts/	http://mirrors.sangfor.com/nexus/repository/ch
 https://ui.perfetto.dev	https://mirrors.sangfor.com/perfetto/
 https://uos.deepin.cn/uos/	http://mirrors.sangfor.com/nexus/repository/uos-proxy/
 https://update.code.visualstudio.com/	http://mirrors.sangfor.org/nexus/repository/visualstudio-update-code/
-# https://update.cs2c.com.cn/	http://mirrors.sangfor.com/nexus/repository/cs2c/
+https://update.cs2c.com.cn/	http://mirrors.sangfor.com/nexus/repository/cs2c/
 https://updates.kylinos.cn	http://mirrors.sangfor.org/nexus/repository/kylin-updates/
 https://updates.os.nfschina.com/NFSChina-Server/V4.0-SP1/	http://mirrors.sangfor.org/nexus/repository/NFSChina-Server/
 https://updates.suse.com/	http://mirrors.sangfor.com/nexus/repository/suse/
