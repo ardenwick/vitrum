@@ -15,6 +15,7 @@ map "$is_args$args" $safe_args {
 }
 
 include ${NGINX_CONF_DIR}/vitrum-centos-mirrorlist.conf;
+include ${NGINX_CONF_DIR}/vitrum-fedora-metalink.conf;
 
 ${domain_blocks}
 

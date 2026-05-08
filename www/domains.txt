@@ -1,4 +1,5 @@
 mirrorlist.centos.org:80
+mirrors.fedoraproject.org:443
 fossies.org:443
 curl.se:443
 www.colm.net:443

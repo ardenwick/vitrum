@@ -78,7 +78,7 @@ function build_domain_server_blocks()
     local domains_with_scheme_and_port="$1"
     local entry_count=0
     local processed_count=0
-    local ignored_domain_names=('mirrorlist.centos.org')
+    local ignored_domain_names=('mirrorlist.centos.org' 'mirrors.fedoraproject.org')
 
     # Count for logging
     [[ -n "$domains_with_scheme_and_port" ]] && entry_count=$(echo "$domains_with_scheme_and_port" | grep -c .)
@@ -151,6 +151,7 @@ function generate_nginx_config()
     # TODO: make `RESOLVER` same as vitrum-coredns-local listen address
     cat "$wwwdir/templates/nginx/vitrum-common.conf.tpl" | envsubst '${BASE} ${RESOLVER}' > "${NGINX_CONF_DIR}/vitrum-common.conf"
     envsubst '${NGINX_CONF_DIR}' < "$wwwdir/templates/nginx/vitrum-centos-mirrorlist.conf.tpl" > "${NGINX_CONF_DIR}/vitrum-centos-mirrorlist.conf"
+    envsubst '${BASE} ${NGINX_CONF_DIR}' < "$wwwdir/templates/nginx/vitrum-fedora-metalink.conf.tpl" > "${NGINX_CONF_DIR}/vitrum-fedora-metalink.conf"
 
     # Assemble main config
     local sorted_entries
