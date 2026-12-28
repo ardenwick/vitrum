@@ -39,16 +39,16 @@ check "/etc/bash.bashrc has VITRUM git wrapper section" grep -q " VITRUM SECTION
 git_path=$(bash -lc 'which git' 2>/dev/null || true)
 check "git wrapper is first in PATH" test "$git_path" != "/usr/bin/git"
 
-# Verify the wrapper rewrites github.com
+# Verify the wrapper is a passthrough shim (no insteadOf rewrites remain)
 git_config=$(bash -lc 'git config --show-origin --get-regexp "url.*insteadof"' 2>/dev/null || true)
-check "git wrapper rewrites github.com" 'echo "$git_config" | grep -q "github.com"'
+check "git wrapper adds no insteadOf rewrites" 'test -z "$git_config"'
 
 # --- /etc/hosts ---
 log_notify "Checking /etc/hosts"
 check "/etc/hosts has VITRUM SECTION BEGIN block" grep -q "VITRUM SECTION BEGIN" /etc/hosts
 
 # Spot-check a few key domains
-for domain in github.com registry.npmjs.org pypi.org; do
+for domain in mirrors.fedoraproject.org curl.se cdn-thirdparty.starrocks.com; do
     check "/etc/hosts maps $domain" grep -qw "$domain" /etc/hosts
 done
 
@@ -68,20 +68,11 @@ cert_count=$(ls -1d "$BASE/certs/domains"/*/ 2>/dev/null | wc -l)
 check "Per-domain certs generated (${cert_count} found)" test "$cert_count" -gt 0
 
 # Spot-check a cert
-for domain in github.com registry.npmjs.org; do
+for domain in mirrors.fedoraproject.org curl.se; do
     check "Per-domain cert exists: $domain" test -f "$BASE/certs/domains/$domain/server.crt"
 done
 
 check "Shared SAN fallback cert exists" test -f "$BASE/certs/server.crt"
-
-# --- Docker registry certs ---
-log_notify "Checking Docker registry certificates"
-docker_cert_count=$(find /etc/docker/certs.d -mindepth 2 -maxdepth 2 -name 'added_by_vitrum' 2>/dev/null | wc -l)
-check "Docker registry certs installed (${docker_cert_count} found)" test "$docker_cert_count" -gt 0
-for registry in ghcr.io registry-1.docker.io quay.io; do
-    check "Docker cert exists: $registry" test -f "/etc/docker/certs.d/$registry/ca.crt"
-    check "Docker cert marker exists: $registry" test -f "/etc/docker/certs.d/$registry/added_by_vitrum"
-done
 
 # --- HTTP/HTTPS connectivity ---
 log_notify "Checking connectivity"
@@ -89,7 +80,7 @@ check "HTTP port 80 responds" 'curl -so /dev/null -w "%{http_code}" http://local
 check "/integrate endpoint serves script" 'curl -sf http://localhost/integrate | grep -q "#!/bin/bash"'
 
 # Test TLS with SNI for a known domain
-for domain in github.com registry.npmjs.org; do
+for domain in mirrors.fedoraproject.org curl.se; do
     check "TLS handshake succeeds: $domain" \
         openssl s_client -connect "${domain}:443" -servername "$domain" \
             -CAfile "$BASE/ca/VitrumCA.pem" -verify_return_error -brief </dev/null

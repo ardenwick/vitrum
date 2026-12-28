@@ -1,9 +1,9 @@
 #!/bin/bash
+# Vitrum git wrapper: passthrough shim.
+# URL rewriting to the internal mirror was removed together with the Nexus
+# environment; the wrapper now only removes itself from PATH before calling
+# the real git to avoid infinite recursion.
 mydir="$(dirname "$BASH_SOURCE")"
 export PATH=$(echo "$PATH" | tr : '\n' | uniq | grep -v "^$mydir" | tr '\n' : | sed 's/:*$//') # Don't do 'sort' because the order matters.
 
-command git \
-    -c url."http://mirrors.sangfor.org/github/".insteadOf="https://github.com/" \
-    -c url."http://mirrors.sangfor.org/nexus/repository/gitee/".insteadOf="https://gitee.com/" \
-    -c url."http://mirrors.sangfor.org/nexus/repository/gitlab/".insteadOf="https://gitlab.com/" \
-    "$@"
+command git "$@"

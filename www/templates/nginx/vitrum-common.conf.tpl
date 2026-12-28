@@ -8,6 +8,8 @@ root ${BASE}/www;
 # resolver is required when proxy_pass uses a variable ($nexus_backend)
 resolver ${RESOLVER} valid=30s;
 proxy_ssl_verify off;
+# Send SNI for variable proxy_pass targets (https upstreams like Huawei Cloud CDN require it)
+proxy_ssl_server_name on;
 proxy_http_version 1.1;
 proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

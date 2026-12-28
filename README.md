@@ -1,6 +1,6 @@
 # Vitrum — 隔离网络透明镜像服务
 
-Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持和 Nginx 反向代理，实现对 GitHub、PyPI、Maven、npm、Docker Registry 等软件源的透明访问，提供近似直连互联网的开发体验。
+Vitrum 用于在隔离/离线网络环境下，通过 DNS 劫持和 Nginx 反向代理，实现对 GitHub、PyPI、Maven、npm、Docker Registry 等软件源的透明访问，提供近似直连互联网的开发体验。
 
 > **Vitrum**（拉丁语"玻璃"）— 取中文意象“玻璃房”。
 
@@ -9,13 +9,13 @@ Vitrum 用于在隔离/离线网络环境下，通过 Nexus 代理、DNS 劫持�
 
 当应用程序发出 URL 请求时，按以下顺序处理：
 
-1. **Nexus 代理改写** — URL 前缀匹配 `nexus-proxied-urls.txt` 中的条目时，Nginx 将请求改写并转发至内网 Nexus 服务器
-2. **本地静态文件** — 无 Nexus 映射时，从 `/data/vitrum/www/` 下按 URL 路径查找对应的静态文件
+1. **代理改写（可选）** — 若 `nexus-proxied-urls.txt` 配置了匹配的 URL 前缀条目，Nginx 将请求改写并转发至对应镜像服务器
+2. **本地静态文件** — 无匹配映射时，从 `/data/vitrum/www/` 下按 URL 路径查找对应的静态文件
 3. **404 回退** — 以上均未命中则返回 404
 
 ### nexus-proxied-urls.txt
 
-此文件记录了隔离网络下约 400 条 Nexus 代理映射。例如 `https://dl.k8s.io` 被 `https://mirrors.sangfor.com/nexus/repository/k8s/` 代理，当请求 `https://dl.k8s.io/v1.35.1/bin/linux/386/kubectl` 时，实际转发到对应的 Nexus 地址。Maven、PyPI 等依赖同理。
+可选的 URL 前缀代理映射表，每行一条 `<原始 URL 前缀> --> <镜像 URL 前缀>`。
 
 ### SSL 证书
 
@@ -156,7 +156,7 @@ vitrum/
     ├── k8s.sh                  # K8s 脚本生成（GET /integrate_k8s, /segregate_k8s）
     ├── verify_certs.sh         # 逐域名证书校验
     ├── download_www.sh         # 从 URL 下载静态文件到本地缓存
-    ├── nexus-proxied-urls.txt  # Nexus 代理 URL 映射（~400 条）
+    ├── nexus-proxied-urls.txt  # 可选 URL 前缀代理映射（直连国内镜像）
     ├── domains.txt             # 仅本地静态文件服务的域名列表
     └── templates/
         ├── integrate_client.sh.tpl     # 客户端安装模板（Linux + Git Bash）
@@ -178,7 +178,6 @@ vitrum/
 | Nginx | systemd 服务 `vitrum-nginx`，配置在 `/etc/vitrum/nginx/` |
 | CoreDNS（服务端） | systemd 服务 `vitrum-coredns-public` |
 | CoreDNS（客户端） | systemd 服务 `vitrum-coredns-local` |
-| 内部镜像地址 | `mirrors.sangfor.org`、`mirrors.sangfor.com` |
 
 ### Kubernetes 资源
 

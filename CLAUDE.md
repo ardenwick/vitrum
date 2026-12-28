@@ -4,15 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Vitrum is a transparent package mirroring system for isolated/air-gapped networks. It enables applications to transparently access software dependencies (GitHub, PyPI, Maven, npm, Docker registries, etc.) through Nexus proxies, DNS hijacking, and Nginx — providing a near-Internet development experience without actual Internet access.
+Vitrum is a transparent package mirroring system for isolated/air-gapped networks. It enables applications to transparently access software dependencies (GitHub, PyPI, Maven, npm, Docker registries, etc.) through DNS hijacking and Nginx — providing a near-Internet development experience without actual Internet access.
 
 ## Architecture
 
-The system has three layers that handle URL requests in order:
+The system has two layers that handle URL requests in order:
 
-1. **Nexus proxy rewriting** — If the requested URL prefix matches an entry in `www/nexus-proxied-urls.txt`, Nginx rewrites it to the corresponding internal Nexus mirror URL
-2. **Local static file serving** — If no Nexus mapping exists, Nginx looks for a matching file under `/data/vitrum/www/` (directory structure mirrors URL paths)
-3. **404 fallback** — If neither source has the file
+1. **Local static file serving** — Nginx looks for a matching file under `/data/vitrum/www/` (directory structure mirrors URL paths)
+2. **404 fallback** — If no file matches
+
+1. **Local static file serving** — Nginx looks for a matching file under `/data/vitrum/www/` (directory structure mirrors URL paths)
+2. **404 fallback** — If no file matches
+
+Optional URL-prefix proxy mappings live in `www/nexus-proxied-urls.txt` (one `<ORIGINAL_URL> --> <MIRROR_URL>` pair per line).
 
 ## Repository Structure
 
@@ -20,7 +24,7 @@ The system has three layers that handle URL requests in order:
 vitrum/
 ├── setup_vitrum.sh          # Entry point: installs git wrapper, runs www/setup_www.sh
 ├── check_vitrum.sh          # End-to-end health checks (CA, git, hosts, nginx, certs, TLS)
-├── bin/git                  # Git wrapper: rewrites github/gitee/gitlab URLs to internal mirror
+├── bin/git                  # Git wrapper: passthrough shim (self-removes from PATH before calling real git)
 ├── CLAUDE.md
 ├── README.md
 └── www/
@@ -33,7 +37,7 @@ vitrum/
     ├── k8s.sh               # K8s script generation (served at /integrate_k8s, /segregate_k8s)
     ├── verify_certs.sh      # Per-domain cert validation (CA chain, SAN, keyUsage)
     ├── download_www.sh      # Downloads files from URLs into local static cache
-    ├── nexus-proxied-urls.txt  # <ORIGINAL_URL> --> <NEXUS_URL> mappings
+    ├── nexus-proxied-urls.txt  # optional URL-prefix proxy mappings
     ├── domains.txt          # Domains served purely from local static files
     └── templates/
         ├── integrate_client.sh.tpl     # Client integrate template (Linux + Git Bash)
@@ -94,7 +98,7 @@ All setup requires root access.
 - **Nginx**: per-domain server blocks with SNI + default fallback, deployed as Docker container (`internal-nginx-www`) on ports 80/443
 - **Client endpoint**: `GET /integrate` serves a self-contained bootstrap script with baked-in CA, hosts entries, and git wrapper
 - The git wrapper removes itself from PATH before calling real `git` to avoid infinite recursion
-- Internal mirror endpoints: `mirrors.sangfor.org` and `mirrors.sangfor.com`
+- No internal mirror endpoints: upstream sources are public Chinese mirrors (repo.huaweicloud.com, mirrors.tuna.tsinghua.edu.cn, mirrors.aliyun.com, etc.) reached directly
 
 ## Kubernetes Integrate (`/integrate_k8s`)
 

@@ -155,7 +155,7 @@ function coredns_config_plugin_block_insert_option()
 }
 
 # Rewrite a URL through nexus-proxied-urls.txt prefix substitution.
-# E.g. https://github.com/foo/bar → http://mirrors.sangfor.org/nexus/repository/github/foo/bar
+# E.g. https://github.com/foo/bar → <MIRROR_URL>/foo/bar when a matching prefix entry exists.
 # Returns the original URL unchanged if no mapping matches (or if mapping file is unavailable).
 function rewrite_url()
 {

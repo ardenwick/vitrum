@@ -1,4 +1,4 @@
-# CentOS mirrorlist: extract query parameters and map to Nexus centos-vault paths.
+# CentOS mirrorlist: extract query parameters and map to Aliyun centos-vault paths.
 # Included at http{} level from vitrum-default.conf.
 
 map "$args" $centos_releasever {
@@ -52,7 +52,7 @@ server {
     location = / {
         default_type text/plain;
         if ($centos_mirrorlist_path != "") {
-            return 200 "http://mirrors.sangfor.com/nexus/repository/$centos_mirrorlist_path\n";
+            return 200 "https://mirrors.aliyun.com/$centos_mirrorlist_path\n";
         }
         return 200 "";
     }

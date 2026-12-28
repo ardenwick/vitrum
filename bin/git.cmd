@@ -1,5 +1,5 @@
 @echo off
-REM Vitrum git wrapper - rewrites URLs to internal mirror
+REM Vitrum git wrapper - passthrough shim (URL rewriting removed with the Nexus environment)
 REM Remove this wrapper from PATH before calling real git to avoid infinite recursion
 setlocal EnableDelayedExpansion
 set "mydir=%~dp0"
@@ -14,8 +14,4 @@ for %%P in ("%PATH:;=" "%") do (
 )
 set "PATH=%NEWPATH:~1%"
 
-git ^
-    -c url."http://mirrors.sangfor.org/github/".insteadOf="https://github.com/" ^
-    -c url."http://mirrors.sangfor.org/nexus/repository/gitee/".insteadOf="https://gitee.com/" ^
-    -c url."http://mirrors.sangfor.org/nexus/repository/gitlab/".insteadOf="https://gitlab.com/" ^
-    %*
+git %*
