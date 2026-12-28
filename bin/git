@@ -1,9 +1,11 @@
 #!/bin/bash
-# Vitrum git wrapper: passthrough shim.
-# URL rewriting to the internal mirror was removed together with the Nexus
-# environment; the wrapper now only removes itself from PATH before calling
-# the real git to avoid infinite recursion.
+# Vitrum git wrapper: transparently rewrite GitHub (and friends) to gh-proxy.com
+# so clones/fetches work without direct access to upstream code hosts. The
+# wrapper removes itself from PATH before calling real git to avoid infinite
+# recursion.
 mydir="$(dirname "$BASH_SOURCE")"
 export PATH=$(echo "$PATH" | tr : '\n' | uniq | grep -v "^$mydir" | tr '\n' : | sed 's/:*$//') # Don't do 'sort' because the order matters.
 
-command git "$@"
+command git \
+    -c url."https://gh-proxy.com/https://github.com/".insteadOf="https://github.com/" \
+    "$@"

@@ -55,14 +55,20 @@ function add_vitrum_section()
         cat "$file"
         echo "$content"
     fi > "$file.tmp.$$"
-    command mv -f "$file.tmp.$$" "$file"
+    # Target may be a mount point (e.g. /etc/hosts on overlay/container hosts):
+    # rename() onto a mount point fails with EBUSY, so overwrite in place instead.
+    cat "$file.tmp.$$" > "$file" && rm -f "$file.tmp.$$"
 }
 
 # file=$1 comment=${2:-'#'}
 function del_vitrum_section()
 {
     local file=$1 comment=${2:-'#'}
-    sed -i "/^$comment VITRUM SECTION BEGIN/,/^$comment VITRUM SECTION END/d" "$file"
+    # Avoid sed -i: it creates a temp file in the target directory then renames,
+    # which fails (EBUSY) on some /etc mounts. Write to a temp file, then
+    # overwrite in place (cat > target) because rename onto a mount point fails.
+    sed "/^$comment VITRUM SECTION BEGIN/,/^$comment VITRUM SECTION END/d" "$file" > "$file.tmp.$$"
+    cat "$file.tmp.$$" > "$file" && rm -f "$file.tmp.$$"
 }
 
 function has_vitrum_section()
