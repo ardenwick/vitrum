@@ -39,9 +39,8 @@ check "/etc/bash.bashrc has VITRUM git wrapper section" grep -q " VITRUM SECTION
 git_path=$(bash -lc 'which git' 2>/dev/null || true)
 check "git wrapper is first in PATH" test "$git_path" != "/usr/bin/git"
 
-# Verify the wrapper is a passthrough shim (no insteadOf rewrites remain)
-git_config=$(bash -lc 'git config --show-origin --get-regexp "url.*insteadof"' 2>/dev/null || true)
-check "git wrapper adds no insteadOf rewrites" 'test -z "$git_config"'
+# Verify the wrapper rewrites via insteadOf (passed with -c, not persistent config)
+check "git wrapper uses insteadOf rewrites" grep -q "insteadOf" "$mydir/bin/git"
 
 # --- /etc/hosts ---
 log_notify "Checking /etc/hosts"
