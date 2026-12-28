@@ -16,20 +16,6 @@ ${repr_install_system_ca}
 ${repr_install_docker_ca}
 ${repr_install_ca}
 
-# Install a git wrapper script into the specified directory.
-# Usage: install_git_wrapper <bin_dir> <wrapper_content>
-#   bin_dir         — directory to create the git wrapper in (created if needed)
-#   wrapper_content — the content to write to the git wrapper script
-function install_git_wrapper()
-{
-    local bin_dir="$1"
-    local wrapper_content="$2"
-
-    mkdir -p "$bin_dir"
-    echo "$wrapper_content" > "$bin_dir/git"
-    chmod +x "$bin_dir/git"
-}
-
 function configure_environments()
 {
     local bin_dir="$1"

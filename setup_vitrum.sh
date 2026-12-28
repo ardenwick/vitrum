@@ -14,9 +14,7 @@ fi
 
 # Install git wrapper on the server itself so `which git` resolves to the wrapper
 GIT_WRAPPER_DIR="/usr/local/share/vitrum/bin"
-mkdir -p "$GIT_WRAPPER_DIR"
-cp "$mydir/bin/git" "$GIT_WRAPPER_DIR/git"
-chmod +x "$GIT_WRAPPER_DIR/git"
+install_git_wrapper "$GIT_WRAPPER_DIR" "$(cat "$mydir/bin/git")"
 
 bashrc="/etc/bash.bashrc"
 if [ -f "$bashrc" ]; then

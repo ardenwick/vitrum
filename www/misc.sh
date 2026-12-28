@@ -264,6 +264,20 @@ function update_etc_hosts()
     log_info "Updated $ETC_HOSTS with $(echo $domains | wc -w) domain entries"
 }
 
+# Install a git wrapper script into the specified directory.
+# Usage: install_git_wrapper <bin_dir> <wrapper_content>
+#   bin_dir         — directory to create the git wrapper in (created if needed)
+#   wrapper_content — the content to write to the git wrapper script
+function install_git_wrapper()
+{
+    local bin_dir="$1"
+    local wrapper_content="$2"
+
+    mkdir -p "$bin_dir"
+    echo "$wrapper_content" > "$bin_dir/git"
+    chmod +x "$bin_dir/git"
+}
+
 # --- Helper: create and start a systemd service ---
 function install_systemd_service()
 {
@@ -304,5 +318,5 @@ declare -gx repr_misc=$(
         del_vitrum_section has_vitrum_section \
         coredns_config_cut_plugin_block coredns_config_paste_plugin_block coredns_config_plugin_block_insert_option \
         generate_ip_host_pairs update_etc_hosts \
-        install_systemd_service remove_systemd_service
+        install_git_wrapper install_systemd_service remove_systemd_service
 )
